@@ -125,7 +125,6 @@
     }
     function modeLabel() {
       try {
-        if (S.ai.mode === 'offline') return 'Instant';
         if (S.ai.mode === 'device') return 'On-device';
         return 'Online';
       } catch (e) { return '' }
@@ -142,10 +141,7 @@
       if (outOfQuota(kind)) return kind === 'life' ? 'Resting until tomorrow' : 'Out of AI answers for today';
       if (isNight()) return 'Sleeping · zzz';
       if (kind === 'life') return 'I’m here to listen';
-      var m = modeLabel();
-      return m === 'Instant' ? 'Instant answers from your notes'
-        : m === 'On-device' ? 'Running on your phone'
-        : 'Ask me anything';
+      return modeLabel() === 'On-device' ? 'Running on your phone' : 'Ask me anything';
     }
 
     /* ================= STATE ================= */
@@ -489,23 +485,54 @@
     });
 
     /* ================= CHAT HEADER ================= */
+    /* The header and its 3D buddy are built once and then carried across
+       renders instead of being rebuilt. Re-using the same node keeps the WebGL
+       canvas alive, so switching modes, opening History or starting a New chat
+       no longer makes the card or the character flicker. */
+    var HEAD = null;
+
+    function placeHead(view, head) {
+      var sub = view.querySelector('p.sub');
+      if (sub && sub.parentNode === view) sub.insertAdjacentElement('afterend', head);
+      else view.insertBefore(head, view.firstChild);
+    }
+
+    function paintHead(head, kind) {
+      var line = head.querySelector('small');
+      if (line && !line.dataset.locked) {
+        var c = caption(kind);
+        if (line.textContent !== c) line.textContent = c;
+      }
+      var pill = head.querySelector('.sb-pill');
+      if (pill && kind === 'study') {
+        var label = modeLabel();
+        if (pill.textContent !== label) pill.textContent = label;
+      }
+    }
+
     function mountHead() {
       var view = document.getElementById('view');
       if (!view) return;
       var t = typeof tab !== 'undefined' ? tab : '';
       var h = typeof hv !== 'undefined' ? hv : '';
       var kind = (t === 'acad' && h === 'buddy') ? 'study' : (t === 'life' && h === 'lifebuddy') ? 'life' : '';
-      var old = document.getElementById('ssBuddyHead');
+      var old = HEAD || document.getElementById('ssBuddyHead');
 
       /* Flashcards are a distraction-free space: no StudyBuddy header. */
       if (kind === 'study') {
-        try { if (typeof B !== 'undefined' && B && B.mode === 'quiz') { if (old) old.remove(); return } } catch (e) {}
+        try { if (typeof B !== 'undefined' && B && B.mode === 'quiz') { if (old) old.remove(); HEAD = null; return } } catch (e) {}
       }
-      if (!kind) { if (old) old.remove(); return }
-      if (old) {
-        if (old.dataset.kind === kind) { sync(); return }
-        old.remove();
+      if (!kind) { if (old) old.remove(); HEAD = null; return }
+
+      if (old && old.dataset.kind === kind) {
+        HEAD = old;
+        old.classList.add('settled');
+        if (old.parentNode !== view) placeHead(view, old);
+        paintHead(old, kind);
+        sync();
+        return;
       }
+      if (old) old.remove();
 
       var head = document.createElement('div');
       head.id = 'ssBuddyHead';
@@ -517,9 +544,9 @@
         '</b><small>' + caption(kind) + '</small></div>' +
         '<span class="sb-pill"' + (kind === 'study' ? '' : ' hidden') + '>' + (kind === 'study' ? modeLabel() : '') + '</span>';
 
-      var sub = view.querySelector('p.sub');
-      if (sub && sub.parentNode === view) sub.insertAdjacentElement('afterend', head);
-      else view.insertBefore(head, view.firstChild);
+      placeHead(view, head);
+      HEAD = head;
+      setTimeout(function () { head.classList.add('settled') }, 560);
 
       var face = head.querySelector('.sb-av');
       if (face) {

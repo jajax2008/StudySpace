@@ -713,6 +713,7 @@ function load(){
     d.ai.acctUsed=0;
   }
   if(!d.ai.mode)d.ai.mode='online';
+  if(d.ai.mode==='offline')d.ai.mode='online'; /* Instant mode retired */
   if(!d.lb||typeof d.lb!=='object')d.lb={date:todayStr(),used:0,noted:false};
   if(d.lb.date!==todayStr()){d.lb.date=todayStr();d.lb.used=0}
   if(!d.wg||typeof d.wg!=='object')d.wg={on:false,size:'medium',exam:''};
@@ -1603,7 +1604,6 @@ function quotaHTML(){
   '<div class="row"><div class="t">Flashcards AI Generator<br><small>Max 10MB file \u00b7 Resets midnight</small></div><b>'+quotaLabel(aiLeft(),MAX_AI_DAILY)+'</b></div>'+
   '<div class="row"><div class="t">StudyBuddy Online AI<br><small>Cloud AI queries left today</small></div><b>'+quotaLabel(buddyOnlineLeft(),MAX_BUDDY_DAILY)+'</b></div>'+
   '<div class="row"><div class="t">Ledger Companion AI<br><small>Socratic Accounting Tutor</small></div><b>'+quotaLabel(acctLeft(),MAX_ACCT_DAILY)+'</b></div>'+
-  '<div class="row"><div class="t">StudyBuddy Offline AI<br><small>Instant local engine \u00b7 Zero download</small></div><b>'+quotaLabel(buddyOfflineLeft(),MAX_BUDDY_DAILY)+'</b></div>'+
   '<div class="row"><div class="t">Test online AI<br><small id="aitestmsg">'+esc(AITEST||'Checks the server, then the AI')+'</small></div><button class="ghost" id="aitest">Test</button></div>'+
   '</div>';
 }
@@ -2273,48 +2273,36 @@ async function askStudyBuddy(){
   const ctx=bsrc();
   if($('#bnote'))B.nid=$('#bnote').value;
   if($('#btext'))B.text=$('#btext').value;
-  const mode=S.ai.mode||'online';
-  if(mode==='device'){await askDevice(q,ctx);return}
-
-  if(mode==='online'){
-    if(buddyOnlineLeft()<=0){banner('Daily Online AI limit reached ('+MAX_BUDDY_DAILY+'/'+MAX_BUDDY_DAILY+'). Switch to Offline Mode!');return;}
-    B.chat.push({role:'u',text:q});
-    B.q='';B.busy=true;render();
-    try{
-      const notesCtx=ctx||S.notes.slice(0,5).map(n=>noteTitle(n)+': '+n.body).join('\n\n');
-      const ctrl=new AbortController();
-      const tid=setTimeout(()=>ctrl.abort(),50000);
-      const res=await aiFetch(AI_WORKER_URL,{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({mode:'chat',question:q,context:notesCtx,device:DEVID,analysis:(B.vision&&B.vision.text)||'',history:B.chat.slice(-9,-1).map(function(m){return{role:m.role==='u'?'user':'model',text:m.text}})}),
-        signal:ctrl.signal
-      });
-      clearTimeout(tid);
-      if(!res.ok){
-        const errData=await res.json().catch(()=>({}));
-        throw new Error((errData.error&&errData.error.message)||('Server Error '+res.status));
-      }
-      const data=await res.json();
-      const parts=(data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[];
-      const textPart=parts.find(p=>p.text&&!p.thought)||parts[0];
-      const reply=(textPart&&textPart.text)||'No response generated.';
-      S.ai.onlineUsed=(S.ai.onlineUsed||0)+1;save();
-      B.chat.push({role:'a',text:reply});
-    }catch(e){
-      const msg=e.name==='AbortError'?'Request timed out. Switched to instant Offline answer:\n\n'+offlineSmartAnswer(q,ctx):'Online AI notice ('+e.message+'). Instant Offline answer:\n\n'+offlineSmartAnswer(q,ctx);
-      B.chat.push({role:'a',text:msg});
+  if(S.ai.mode==='device'){await askDevice(q,ctx);return}
+  if(buddyOnlineLeft()<=0){banner('Daily Online AI limit reached ('+MAX_BUDDY_DAILY+'/'+MAX_BUDDY_DAILY+'). Try again tomorrow, or switch to On-device.');return;}
+  B.chat.push({role:'u',text:q});
+  B.q='';B.busy=true;render();
+  try{
+    const notesCtx=ctx||S.notes.slice(0,5).map(n=>noteTitle(n)+': '+n.body).join('\n\n');
+    const ctrl=new AbortController();
+    const tid=setTimeout(()=>ctrl.abort(),50000);
+    const res=await aiFetch(AI_WORKER_URL,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({mode:'chat',question:q,context:notesCtx,device:DEVID,analysis:(B.vision&&B.vision.text)||'',history:B.chat.slice(-9,-1).map(function(m){return{role:m.role==='u'?'user':'model',text:m.text}})}),
+      signal:ctrl.signal
+    });
+    clearTimeout(tid);
+    if(!res.ok){
+      const errData=await res.json().catch(()=>({}));
+      throw new Error((errData.error&&errData.error.message)||('Server Error '+res.status));
     }
-    B.busy=false;render();
-  }else{
-    if(buddyOfflineLeft()<=0){banner('Daily Offline AI limit reached ('+MAX_BUDDY_DAILY+'/'+MAX_BUDDY_DAILY+'). Try again tomorrow!');return;}
-    B.chat.push({role:'u',text:q});
-    B.q='';
-    const reply=offlineSmartAnswer(q,ctx);
-    S.ai.offlineUsed=(S.ai.offlineUsed||0)+1;save();
+    const data=await res.json();
+    const parts=(data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts)||[];
+    const textPart=parts.find(p=>p.text&&!p.thought)||parts[0];
+    const reply=(textPart&&textPart.text)||'No response generated.';
+    S.ai.onlineUsed=(S.ai.onlineUsed||0)+1;save();
     B.chat.push({role:'a',text:reply});
-    render();
+  }catch(e){
+    const msg=e.name==='AbortError'?'Request timed out. Here is an answer from your notes instead:\n\n'+offlineSmartAnswer(q,ctx):'Online AI notice ('+e.message+'). Here is an answer from your notes instead:\n\n'+offlineSmartAnswer(q,ctx);
+    B.chat.push({role:'a',text:msg});
   }
+  B.busy=false;render();
 }
 
 function buddyView(){
@@ -2347,12 +2335,11 @@ if(B.mode==='quiz'){
   '</div>'+
   (B.leave?'<div class="fcs-leave" role="dialog" aria-modal="true" aria-label="Leave flashcard session"><div class="fcs-leave-card"><b>Are you sure you want to leave this flashcard session?</b><p>Your progress in this round will not be saved.</p><div class="fcs-leave-acts"><button class="ghost" data-fcstay="1">Stay</button><button data-fcleave="1">Leave</button></div></div></div>':'');
 }
-const mode=S.ai.mode||'online';
-const onLeft=buddyOnlineLeft(),offLeft=buddyOfflineLeft();
-return BK_ACAD+'<h1 style="margin-top:14px">StudyBuddy AI</h1><p class="sub">Online (cloud AI), Instant (keyword search in your notes), or On-device (a real AI model running on your phone).</p>'+
-'<div class="modes">'+
+const mode=S.ai.mode==='device'?'device':'online';
+const onLeft=buddyOnlineLeft();
+return BK_ACAD+'<h1 style="margin-top:14px">StudyBuddy AI</h1><p class="sub">Two ways to ask: Online (cloud AI) or On-device (a real AI model running on your phone, no internet needed).</p>'+
+'<div class="modes sb-modes">'+
 '<button data-aimode="online" class="'+(mode==='online'?'on':'')+'">Online<br><small>'+onLeft+'/'+MAX_BUDDY_DAILY+' left</small></button>'+
-'<button data-aimode="offline" class="'+(mode==='offline'?'on':'')+'">Instant<br><small>'+offLeft+'/'+MAX_BUDDY_DAILY+' left</small></button>'+
 '<button data-aimode="device" class="'+(mode==='device'?'on':'')+'">On-device<br><small>'+(DEV.state==='ready'?'ready':'free')+'</small></button>'+
 '</div>'+(mode==='device'?devCard():'')+
 '<div class="chat-box" id="chatbox">'+
@@ -2394,7 +2381,7 @@ function devErr(e){
 }
 async function devLoad(){
   if(DEV.state==='loading'||DEV.state==='ready')return;
-  if(!navigator.gpu){DEV.state='error';DEV.msg='This browser has no WebGPU, so on-device AI cannot run here. Use Instant or Online mode.';render();return}
+  if(!navigator.gpu){DEV.state='error';DEV.msg='This browser has no WebGPU, so on-device AI cannot run here. Use Online mode instead.';render();return}
   DEV.state='loading';DEV.pct=0;DEV.msg='Starting...';render();
   try{
     const w=await wlib();
@@ -2452,7 +2439,7 @@ async function askDevice(q,ctx){
     }
     if(first)B.chat.push({role:'a',text:'No response generated.'});
   }catch(e){
-    B.chat.push({role:'a',text:'On-device AI error: '+devErr(e)+'\n\nInstant offline answer:\n\n'+offlineSmartAnswer(q,ctx)});
+    B.chat.push({role:'a',text:'On-device AI error: '+devErr(e)+'\n\nOffline answer from your notes:\n\n'+offlineSmartAnswer(q,ctx)});
   }
   B.busy=false;render();
 }
@@ -2979,7 +2966,7 @@ if(d.t){
 if(d.go){tab=d.go;render();return}
 if(d.open){curSub=d.open;render();$('#view').scrollTop=0;return}
 if(d.mode){setMode(d.mode);render();return}
-if(d.aimode){S.ai.mode=d.aimode;save();render();return}
+if(d.aimode){if(d.aimode!=='online'&&d.aimode!=='device')return;S.ai.mode=d.aimode;save();render();return}
 if(d.study){const dk=S.decks.find(x=>x.id===d.study);if(dk){B.cards=dk.cards.slice().sort(()=>Math.random()-.5);B.i=0;B.show=false;B.picked=null;B.ok=0;B.miss=[];B.mode='quiz';B.back='flash';tab='acad';hv='buddy';L=null;render()}return}
 if(d.pick!==undefined){
   const idx=+d.pick,c=B.cards[B.i];
@@ -3399,7 +3386,7 @@ devErr=function(e){
 };
 devLoad=async function(){
   if(DEV.state==='loading'||DEV.state==='ready')return;
-  if(!navigator.gpu){DEV.state='error';DEV.msg='This browser has no WebGPU, so on-device AI cannot run here. Use Instant or Online mode.';render();return}
+  if(!navigator.gpu){DEV.state='error';DEV.msg='This browser has no WebGPU, so on-device AI cannot run here. Use Online mode instead.';render();return}
   DEV.state='loading';DEV.pct=0;DEV.msg='Starting...';render();
   try{
     var w=await wlib();
@@ -3639,7 +3626,7 @@ var prevErr=devErr;
 devErr=function(e){
   var m=String((e&&e.message)||e||'');
   if(/workgroupstoragesize|workgroup storage/i.test(m))
-    return 'This phone\u2019s GPU is too limited to run the on-device AI models. They need more GPU shared memory per task than the phone allows, so this can\u2019t be fixed in the app. Use Instant or Online mode instead.';
+    return 'This phone\u2019s GPU is too limited to run the on-device AI models. They need more GPU shared memory per task than the phone allows, so this can\u2019t be fixed in the app. Use Online mode instead.';
   if(/failed to fetch|networkerror|load failed|network request failed/i.test(m)&&!/^ENGINE_LOAD/.test(m))
     return 'Cannot reach the model download server. This is usually your network blocking huggingface.co or github.com, not the app. Try other wifi or mobile data, turn off Private DNS, ad blockers or VPN, then tap Download again. Tap "Check my phone" to see which server is blocked.';
   return prevErr(e);
