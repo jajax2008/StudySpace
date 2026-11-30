@@ -542,6 +542,7 @@ window.addEventListener('unhandledrejection',function(e){ssFail((e.reason&&e.rea
 <link rel="stylesheet" href="css/study-extras.css">
 <link rel="stylesheet" href="css/games.css">
 <link rel="stylesheet" href="css/mascots.css">
+<link rel="stylesheet" href="css/upgrade.css">
 <style id="ss-compat">
 button.x,.rmain,.kh,.chrow{box-shadow:none}
 button.x{min-height:30px}
@@ -555,8 +556,33 @@ nav button.on::before{left:calc(50% - 25px);top:3px;width:50px;height:30px;trans
 </style>
 <script>/* hold the app hidden until the account gate decides who is signed in */
 try{document.documentElement.classList.add('acc-lock');setTimeout(function(){if(!document.querySelector('.acc-shell'))document.documentElement.classList.remove('acc-lock')},2500)}catch(e){}</script>
+<style id="ss-boot-css">
+/* Launch screen. The sticky note and Quick Add live outside #app, so they are
+   held back until the app is really up. */
+html.acc-lock #snlayer,html.acc-lock #qa,html.acc-lock #qamenu,html.acc-lock #qabk{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+#ssBoot{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:var(--bg,#f1f5ef);transition:opacity .4s ease,transform .4s ease}
+#ssBoot.out{opacity:0;transform:scale(1.015);pointer-events:none}
+.ssb-in{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--ink,#1e2b24);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.ssb-mark{width:78px;height:78px;border-radius:26px;display:grid;place-items:center;background:#fff;border:1px solid #d9e3da;box-shadow:0 16px 36px -26px rgba(16,24,20,.8)}
+.ssb-mark svg{width:42px;height:42px;fill:none;stroke:#3d7a5a;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ssb-in b{font-size:17px;letter-spacing:-.3px}
+.ssb-bar{width:120px;height:4px;border-radius:3px;overflow:hidden;background:rgba(20,40,30,.12)}
+.ssb-bar i{display:block;width:42%;height:100%;border-radius:3px;background:#3d7a5a;animation:ssbSlide 1.15s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes ssbSlide{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+@media (prefers-reduced-motion:reduce){.ssb-bar i{animation:none}}
+</style>
 </head>
 <body>
+<div id="ssBoot" role="status" aria-live="polite">
+  <div class="ssb-in">
+    <div class="ssb-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.6c2.6-1 5-1 8 .8 3-1.8 5.4-1.8 8-.8v10.8c-2.6-1-5-1-8 .8-3-1.8-5.4-1.8-8-.8z"/><path d="M12 7.4v10.8"/></svg></div>
+    <b>StudySpace</b>
+    <span class="ssb-bar"><i></i></span>
+  </div>
+</div>
+<script>
+setTimeout(function(){var b=document.getElementById('ssBoot');if(b&&!b.classList.contains('out')){b.classList.add('out');setTimeout(function(){if(b.parentNode)b.parentNode.removeChild(b)},500)}},6500);
+</script>
 <div id="app">
   <main id="view">
     <h1>StudySpace</h1>
@@ -614,6 +640,24 @@ const MAX_ACCT_DAILY=40;
 let DEVID='';try{DEVID=localStorage.getItem('studyspace-dev')||'';if(!DEVID){DEVID=(Date.now().toString(36)+Math.random().toString(36).slice(2,10)).slice(0,24);localStorage.setItem('studyspace-dev',DEVID)}}catch(e){}
 
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+/* Chat replies arrive with raw markdown (**bold**, ## headings). Strip it
+   before it reaches a bubble so every answer reads as plain, tidy text. */
+const ssClean=s=>String(s==null?'':s)
+  .replace(/\r\n?/g,'\n')
+  .replace(/```[a-z]*\n?/gi,'')
+  .replace(/\*\*([\s\S]+?)\*\*/g,'$1')
+  .replace(/__([\s\S]+?)__/g,'$1')
+  .replace(/^\s{0,3}#{1,6}\s?/gm,'')
+  .replace(/`([^`\n]+)`/g,'$1')
+  .replace(/^\s*>\s?/gm,'')
+  .replace(/^\s*[-*+]\s+/gm,'\u2022 ')
+  .replace(/\[([^\]\n]+)\]\(([^)\n]+)\)/g,'$1')
+  .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?]|$)/g,'$1$2')
+  .replace(/\*{2,}/g,'')
+  .replace(/#{2,}/g,'')
+  .replace(/[ \t]+$/gm,'')
+  .replace(/\n{3,}/g,'\n\n')
+  .trim();
 const todayStr=()=>ymd(new Date());
 
 // Universal sentence splitter (no lookbehind regex so older mobile WebViews never crash)
@@ -1629,7 +1673,7 @@ function home(){
   return'<h1>'+g+(S.prof&&S.prof.name?', '+esc(S.prof.name):'')+'</h1><p class="sub">'+new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})+'</p>'+kateCard()+
   (next?'<div class="card nx"><small>Next up</small><br><b>'+next+'</b></div>':'')+
   '<div class="stats"><div class="card"><b>'+focusToday()+'</b><span>min focused</span></div><div class="card"><b>'+streak()+'</b><span>day streak</span></div><div class="card"><b>'+open.length+'</b><span>tasks open</span></div></div>'+
-  hcards+
+  (window.svWidgetHTML?svWidgetHTML():'')+hcards+
   (due?'<button class="subcard" id="gorev" style="margin-top:12px"><span class="t"><b>Topics to review</b><br><small>'+due+' due in Spaced Repetition</small></span><span aria-hidden="true">\u203a</span></button>':'')+
   lb('Today\u2019s classes')+'<div class="card">'+(tc.length?tc.map(x=>'<div class="row"><b style="width:66px;font-size:14px">'+fmtT(x.c.start)+'</b><span class="dot" style="background:'+x.s.color+'"></span><div class="t"><div>'+esc(x.s.name)+'</div>'+(x.c.room?'<small>'+esc(x.c.room)+'</small>':'')+'</div></div>').join(''):'<div class="empty">No classes today.</div>')+'</div>'+
   lb('Due soon')+'<div class="card">'+(open.length?open.slice(0,4).map(t=>taskRow(t)).join(''):'<div class="empty">Nothing due.</div>')+'</div>'+
@@ -2312,7 +2356,7 @@ return BK_ACAD+'<h1 style="margin-top:14px">StudyBuddy AI</h1><p class="sub">Onl
 '<button data-aimode="device" class="'+(mode==='device'?'on':'')+'">On-device<br><small>'+(DEV.state==='ready'?'ready':'free')+'</small></button>'+
 '</div>'+(mode==='device'?devCard():'')+
 '<div class="chat-box" id="chatbox">'+
-(B.chat.length?B.chat.map(m=>'<div class="bubble '+(m.role==='u'?'u':'a')+'">'+esc(m.text)+'</div>').join(''):'<div class="cb-welcome"><b>What are we working on?</b><p>Tap a starter and StudyBuddy answers right away, or type your own question below.</p><div class="cb-chips">'+['Summarize my notes','Quiz me on a topic','Help me plan my day'].map(x=>'<button type="button" class="cb-chip" data-chip="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div></div>')+
+(B.chat.length?B.chat.map(m=>'<div class="bubble '+(m.role==='u'?'u':'a')+'">'+esc(ssClean(m.text))+'</div>').join(''):'<div class="cb-welcome"><b>What are we working on?</b><p>Tap a starter and StudyBuddy answers right away, or type your own question below.</p><div class="cb-chips">'+['Summarize my notes','Quiz me on a topic','Help me plan my day'].map(x=>'<button type="button" class="cb-chip" data-chip="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div></div>')+
 (B.busy?'<div class="bubble a">Thinking...</div>':'')+
 '</div>'+
 '<div class="chatIn"><div class="askwrap"><button type="button" class="chat-ico" data-bdpick="1" aria-label="Attach image" title="Attach image"'+(B.busy?' disabled':'')+'><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3.2"/><circle cx="9" cy="10" r="1.5"/><path d="M4.5 17.2 9.4 12.3l3 3 2.5-2.3 4.6 4.2"/></svg></button><input id="bask" placeholder="Ask a question..." value="'+esc(B.q)+'" maxlength="240"'+(B.busy?' disabled':'')+'></div><button id="bsend"'+(B.busy?' disabled':'')+'>Ask</button><input id="bdFile" type="file" accept="image/*" multiple hidden></div>'+
@@ -2460,7 +2504,7 @@ try{const raw=JSON.parse(localStorage.getItem('studyspace-lb')||'[]');if(Array.i
 function lbSave(){try{localStorage.setItem('studyspace-lb',JSON.stringify(LB.chat.slice(-60)))}catch(e){}}
 function lbLeft(){if(S.lb.date!==todayStr()){S.lb.date=todayStr();S.lb.used=0;save()}return Math.max(0,MAX_LIFE_DAILY-(S.lb.used||0))}
 function hotlinesHTML(){return'<div class="hot">'+CRISIS_LINES.map(l=>'<div style="margin-top:10px"><b>'+esc(l.n)+'</b><br><small>'+esc(l.d)+'</small><br>'+l.c.map(x=>'<a href="tel:'+x[1]+'">'+esc(x[0])+'</a>').join('')+'</div>').join('')+'</div>'}
-function lbBubble(m){return'<div class="bubble '+(m.role==='u'?'u':'a')+'">'+esc(m.text)+(m.crisis?hotlinesHTML():'')+'</div>'}
+function lbBubble(m){return'<div class="bubble '+(m.role==='u'?'u':'a')+'">'+esc(ssClean(m.text))+(m.crisis?hotlinesHTML():'')+'</div>'}
 function breathCard(){return'<div class="card" style="margin-bottom:12px"><b>Breathe with me</b><div class="breath"><div id="brcircle"></div><div id="brtext" style="font-weight:600">Tap Start</div><div class="two" style="width:100%"><button id="brstart">Start</button><button class="ghost" id="brstop">Stop</button></div></div><small>In for 4, hold for 4, out for 6. Do a few rounds.</small></div>'}
 function lifeBuddyView(){
   const head=BK_LIFE+'<h1 style="margin-top:14px">Life Buddy</h1><p class="sub">A friendly listener. Not a therapist or an emergency service.</p>';
@@ -2848,7 +2892,7 @@ function acctView(){
     body=(ACCT.ctx?'<div class="card" style="padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center"><small>Active Problem: <b>'+esc(ACCT.fileName||'Pasted Assessment')+'</b> · '+ACCT.taccounts.length+' T-Accounts linked</small><button class="ghost" data-accttab="doc" style="padding:4px 8px;font-size:12px">Edit</button></div>':
       '<div class="card" style="padding:10px 12px;margin-bottom:10px"><small>Upload your accounting assessment first so the tutor knows the beginning balances, dates, and inventory rules.</small><br><button class="ghost" data-accttab="doc" style="margin-top:6px;padding:6px 10px;font-size:12px">Upload Assessment (.docx / .pdf)</button></div>')+
       '<div class="chat-box" id="chatbox">'+
-      (ACCT.chat.length?ACCT.chat.map(m=>'<div class="bubble '+(m.role==='u'?'u':'a')+'">'+esc(m.text)+'</div>').join(''):
+      (ACCT.chat.length?ACCT.chat.map(m=>'<div class="bubble '+(m.role==='u'?'u':'a')+'">'+esc(ssClean(m.text))+'</div>').join(''):
       '<div class="empty">Hi! I am your Socratic Ledger Companion. Tell me which date or question you are solving and share your proposed Debit/Credit or computation first!</div>')+
       (ACCT.busy?'<div class="bubble a">Checking ledger history...</div>':'')+'</div>'+
       '<div class="form"><input id="acctatt" placeholder="Your trial entry / math (e.g. Dr Purchases 540k, Cr AP 540k)" value="'+esc(ACCT.attempt)+'" maxlength="240"'+(ACCT.busy?' disabled':'')+'>'+
@@ -4425,7 +4469,7 @@ document.addEventListener('click',async function(e){
 (function(){
   'use strict';
   var PEER_SRC='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-  var G={peer:null,id:'',room:'',host:false,stream:null,muted:false,people:{},order:[],calls:{},ctx:null,an:{},raf:0,name:'',spk:true,started:0,timer:0};
+  var G={peer:null,id:'',room:'',host:false,stream:null,muted:false,people:{},order:[],calls:{},ctx:null,an:{},raf:0,name:'',spk:true,started:0,timer:0,streams:{},playWait:[]};
 
   function q(id){return document.getElementById(id)}
   function initials(n){n=String(n||'?').trim();var p=n.split(/\s+/);return(((p[0]||'?')[0]||'?')+(p[1]?p[1][0]:'')).toUpperCase()}
@@ -4612,8 +4656,8 @@ document.addEventListener('click',async function(e){
         '<button type="button" data-gs="speaker" id="gsspk"'+(G.spk?'':' class="off"')+' aria-label="'+(G.spk?'Turn speaker off':'Turn speaker on')+'" title="'+(G.spk?'Turn speaker off':'Turn speaker on')+'">'+(G.spk?IC.spk:IC.spkoff)+'</button>'+
         '<button type="button" class="gsl-leave" data-gs="leave" aria-label="Leave room" title="Leave room">'+IC.leave+'</button></div>'+
       '<div class="gsl-confirm" id="gslconfirm" role="alertdialog" aria-modal="true" aria-labelledby="gslcfm-t" aria-describedby="gslcfm-d" hidden><div class="gsl-confirm-card"><b id="gslcfm-t">Leave the study room?</b><p id="gslcfm-d">Your microphone turns off and you disconnect from everyone here.</p><div class="gsl-confirm-actions"><button type="button" class="ghost" data-gs="leave-cancel">Cancel</button><button type="button" class="danger" data-gs="leave-yes">Leave Room</button></div></div></div>'+
-      '<div id="gsaudio"></div></div>';
-    paintPeople();paintTimer();applyMin();
+      '</div>';
+    paintPeople();paintTimer();applyMin();sink();reattach();
   }
 
   /* ---- people ---- */
@@ -4632,22 +4676,57 @@ document.addEventListener('click',async function(e){
     var a=q('gsa-'+id);if(a)a.remove();
     paintPeople();
   }
+  /* One permanent media sink on <body>. Closing or re-rendering the room used
+     to delete every remote <audio> node, which is why everyone went silent. */
+  function sink(){
+    var box=q('gsaudio');
+    if(!box){box=document.createElement('div');box.id='gsaudio';box.setAttribute('aria-hidden','true');document.body.appendChild(box)}
+    return box;
+  }
+  /* Android may refuse the first play() before it has seen a tap. Remember the
+     element and try again on the next touch, so a joined room never stays mute. */
+  function playRemote(a){
+    if(!a)return;
+    try{
+      var p=a.play();
+      if(p&&p.catch)p.catch(function(){
+        G.playWait=G.playWait||[];
+        if(G.playWait.indexOf(a)<0)G.playWait.push(a);
+      });
+    }catch(e){}
+  }
+  function flushPlay(){
+    var list=G.playWait||[];G.playWait=[];
+    list.forEach(function(a){
+      if(!a||!document.contains(a))return;
+      try{var p=a.play();if(p&&p.catch)p.catch(function(){})}catch(e){}
+    });
+  }
+  /* Put the saved streams back if the room markup was rebuilt. */
+  function reattach(){
+    Object.keys(G.streams||{}).forEach(function(id){
+      var s=G.streams[id];
+      if(s&&!q('gsa-'+id))attach(id,s,(G.people[id]&&G.people[id].name)||'Guest');
+    });
+  }
   function attach(id,stream,name){
     addPerson(id,name,true);
-    var box=q('gsaudio');
-    if(box){
-      var a=q('gsa-'+id);
-      if(!a){a=document.createElement('audio');a.id='gsa-'+id;a.autoplay=true;a.setAttribute('playsinline','');box.appendChild(a)}
-      try{a.srcObject=stream}catch(e){a.src=URL.createObjectURL(stream)}
-      a.muted=!G.spk;
-      var p=a.play();if(p&&p.catch)p.catch(function(){});
-    }
+    var box=sink();
+    G.streams=G.streams||{};
+    G.streams[id]=stream;
+    var a=q('gsa-'+id);
+    if(!a){a=document.createElement('audio');a.id='gsa-'+id;a.autoplay=true;a.setAttribute('playsinline','');a.setAttribute('webkit-playsinline','');box.appendChild(a)}
+    try{a.srcObject=stream}catch(e){a.src=URL.createObjectURL(stream)}
+    a.muted=!G.spk;
+    a.volume=1;
+    playRemote(a);
     listen(id,stream);
   }
 
   /* ---- speaking rings (Web Audio analyser per stream) ---- */
   function listen(id,stream){
     try{
+      if(G.an[id])return;
       var C=window.AudioContext||window.webkitAudioContext;
       if(!C)return;
       G.ctx=G.ctx||new C();
@@ -4702,7 +4781,13 @@ document.addEventListener('click',async function(e){
   }
   function incoming(call){
     if(!call||!call.peer)return;
-    if(G.calls[call.peer]){try{call.close()}catch(e){}return}
+    /* Both sides can dial at the same moment. Keep a single connection: the
+       incoming call wins and our duplicate is closed, so neither side ends up
+       waiting on a call the other one already threw away. */
+    if(G.calls[call.peer]){
+      try{G.calls[call.peer].close()}catch(e){}
+      delete G.calls[call.peer];
+    }
     var name=(call.metadata&&call.metadata.name)||'Guest';
     G.calls[call.peer]=call;
     try{call.answer(G.stream)}catch(e){}
@@ -4734,6 +4819,7 @@ document.addEventListener('click',async function(e){
     startTimer();
     addPerson(G.id,G.name,true);
     listen(G.id,G.stream);
+    applyMic();
     (people||[]).forEach(function(p){
       if(!p||!p.peerId||p.peerId===G.id)return;
       addPerson(p.peerId,p.name,false);
@@ -4753,6 +4839,8 @@ document.addEventListener('click',async function(e){
     G.calls={};
     if(G.stream){try{G.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}}
     G.stream=null;
+    G.streams={};G.playWait=[];
+    var box=q('gsaudio');if(box)box.innerHTML='';
     if(G.peer){try{G.peer.destroy()}catch(e){}}
     G.peer=null;
   }
@@ -4843,7 +4931,7 @@ document.addEventListener('click',async function(e){
     try{G.stream.getAudioTracks().forEach(function(t){t.enabled=!G.muted})}catch(e){}
   }
   function applySpeaker(){
-    [].forEach.call(document.querySelectorAll('#gsaudio audio'),function(a){a.muted=!G.spk});
+    [].forEach.call(document.querySelectorAll('#gsaudio audio'),function(a){a.muted=!G.spk;a.volume=1});
   }
   function toggleMute(){
     G.muted=!G.muted;
@@ -4871,6 +4959,9 @@ document.addEventListener('click',async function(e){
     }
   }
 
+  document.addEventListener('pointerdown',function(){if(G.room)flushPlay()},true);
+  document.addEventListener('touchend',function(){if(G.room)flushPlay()},true);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&G.room)flushPlay()});
   document.addEventListener('click',function(e){
     var b=e.target.closest('[data-gs]');
     if(!b)return;
@@ -4960,5 +5051,6 @@ document.addEventListener('click',async function(e){
 <script src="js/calendar.js"></script>
 <script src="js/games.js"></script>
 <script type="module" src="js/mascots.js"></script>
+<script src="js/upgrade.js"></script>
 </body>
 </html>

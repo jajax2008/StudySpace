@@ -232,6 +232,20 @@ class MascotView {
   }
 
   setSleepVisual(on) {
+    /* A hammock element lives beside the canvas so the sleeping pose can rest
+       in it. Only the CSS decides which hosts show it. */
+    if (this.host) {
+      this.host.classList.toggle('asleep', !!on);
+      let hmk = this.host.querySelector('.hmk');
+      if (on && !hmk) {
+        hmk = document.createElement('span');
+        hmk.className = 'hmk';
+        hmk.setAttribute('aria-hidden', 'true');
+        this.host.appendChild(hmk);
+      } else if (!on && hmk) {
+        hmk.parentNode.removeChild(hmk);
+      }
+    }
     Object.keys(this.models).forEach((k) => {
       const u = this.models[k].userData;
       if (u.lashes) u.lashes.forEach((l) => { l.visible = !!on; });
