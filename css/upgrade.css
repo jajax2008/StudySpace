@@ -88,7 +88,7 @@ html.ss-booting #qabk{opacity:0!important;visibility:hidden!important;pointer-ev
 .sv-gh b{font-size:12.5px;font-weight:800;letter-spacing:.01em}
 .sv-gh span{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .sv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:7px}
-#view .sv-bill{--bd:#7fae8b;position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px;padding:7px 3px 6px;border-radius:16px;border:1px solid color-mix(in srgb,var(--bd) 32%,var(--line));background:linear-gradient(165deg,color-mix(in srgb,var(--bd) 12%,var(--card)),color-mix(in srgb,var(--bd) 6%,var(--card)));color:var(--ink);font-weight:800;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.05;overflow:hidden;cursor:pointer;box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--bd) 18%,transparent);transition:transform .18s cubic-bezier(.34,1.4,.5,1),border-color .22s ease,box-shadow .25s ease;transform:translateZ(0)}
+#view .sv-bill{--bd:#7fae8b;position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px;padding:7px 3px 6px;border-radius:16px;border:1px solid color-mix(in srgb,var(--bd) 32%,var(--line));background:linear-gradient(165deg,color-mix(in srgb,var(--bd) 12%,var(--card)),color-mix(in srgb,var(--bd) 6%,var(--card)));color:var(--ink);font-weight:800;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.05;overflow:hidden;cursor:pointer;box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--bd) 18%,transparent);transition:transform .18s cubic-bezier(.34,1.4,.5,1),border-color .22s ease,box-shadow .25s ease,color .26s ease .1s;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #view .sv-bill[data-den="20"]{--bd:#c08a45}
 #view .sv-bill[data-den="50"]{--bd:#5f93b5}
 #view .sv-bill[data-den="100"]{--bd:#a86f8c}
@@ -97,10 +97,18 @@ html.ss-booting #qabk{opacity:0!important;visibility:hidden!important;pointer-ev
 #view .sv-bill:active{transform:scale(.95)}
 .sv-bill .sv-amt,.sv-bill small{position:relative;z-index:2}
 .sv-bill small{font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;font-weight:700;opacity:.6}
-.sv-ink{position:absolute;inset:0;z-index:1;border-radius:inherit;background:linear-gradient(158deg,color-mix(in srgb,var(--bd) 88%,#fff),color-mix(in srgb,var(--bd) 82%,#000));clip-path:inset(0 0 100% 0);transition:clip-path .42s cubic-bezier(.3,.72,.24,1);pointer-events:none;will-change:clip-path}
+/* Hand-shaded marker fill. The old version animated clip-path, which made
+   Android repaint the tile and briefly flash the raw pink ink layer before the
+   clip applied. This one slides a real painted layer up on the compositor and
+   sweeps a soft highlighter streak across it: no clip-path, no repaint flash. */
+.sv-ink{position:absolute;left:-2px;right:-2px;top:-2px;bottom:-2px;z-index:1;border-radius:inherit;overflow:hidden;background:linear-gradient(158deg,color-mix(in srgb,var(--bd) 86%,#fff),color-mix(in srgb,var(--bd) 82%,#000));transform:translate3d(0,calc(100% + 4px),0);transition:transform .46s cubic-bezier(.26,.74,.22,1);backface-visibility:hidden;pointer-events:none}
+.sv-ink::after{content:"";position:absolute;inset:-8%;background:repeating-linear-gradient(98deg,rgba(255,255,255,.14) 0 3px,rgba(0,0,0,.055) 3px 6px)}
+.sv-ink::before{content:"";position:absolute;inset:-30% -60%;transform:translate3d(-70%,0,0) rotate(9deg);background:linear-gradient(90deg,transparent 36%,rgba(255,255,255,.32) 47%,transparent 58%)}
 #view .sv-bill.on{border-color:color-mix(in srgb,var(--bd) 70%,transparent);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.16);box-shadow:0 10px 18px -13px color-mix(in srgb,var(--bd) 92%,transparent),inset 0 0 0 1px rgba(255,255,255,.22)}
-#view .sv-bill.on .sv-ink{clip-path:inset(0 0 0 0)}
-#view .sv-bill.on small{opacity:.9}
+#view .sv-bill.on .sv-ink{transform:translate3d(0,0,0)}
+#view .sv-bill.on .sv-ink::before{animation:svStroke .58s cubic-bezier(.3,.7,.25,1) .03s both}
+@keyframes svStroke{from{transform:translate3d(-70%,0,0) rotate(9deg)}to{transform:translate3d(70%,0,0) rotate(9deg)}}
+#view .sv-bill.on small{opacity:.92;color:rgba(255,255,255,.88)}
 .sv-chk{position:absolute;top:3px;right:3px;z-index:3;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:9px;font-weight:900;line-height:1;color:#2f6d4c;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);opacity:0;transform:scale(.35) rotate(-30deg);transition:opacity .2s ease,transform .32s cubic-bezier(.34,1.7,.5,1);pointer-events:none}
 #view .sv-bill.on .sv-chk{opacity:1;transform:none}
 #view .sv-bill.pop{animation:svPop .44s cubic-bezier(.34,1.5,.5,1)}
@@ -184,16 +192,30 @@ html.ss-booting #qabk{opacity:0!important;visibility:hidden!important;pointer-ev
   #ssBoot,.jar-fill,.sv-prog i,.sv-w .sv-wp i{transition:none!important}
 }
 
-/* ---------- 7. SLEEPING HAMMOCK (3D buddies) ---------- */
-/* js/mascots.js adds .asleep + a .hmk span while a buddy sleeps. The cloth is
-   drawn in front of the canvas so the buddy looks tucked into it, and only a
-   tiny rotation animates, which stays on the compositor. */
+/* ---------- 7. SLEEPING: CLOSED EYES + HAMMOCK ---------- */
+/* js/mascots.js adds .asleep + a two-layer .hmk while a buddy sleeps. The far
+   rim and ropes sit behind the canvas, the woven cloth and fringe in front, so
+   the buddy reads as tucked into a real hammock. The whole host sways with one
+   compositor-only rotate: the buddy and the hammock move together, and nothing
+   is repainted per frame. */
 .b3d .hmk{display:none}
-.bcard .b3d.asleep .hmk,.sb-head .b3d.asleep .hmk{display:block;position:absolute;left:-12%;right:-12%;bottom:0;height:34%;z-index:2;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .45s ease,transform .45s ease}
-.bcard .b3d.asleep .hmk{opacity:1;transform:none;animation:hmkSway 5.6s ease-in-out infinite;transform-origin:50% 100%}
-.sb-head .b3d.asleep .hmk{opacity:1;transform:none;animation:hmkSway 5.6s ease-in-out infinite;transform-origin:50% 100%}
-.hmk{left:-4%!important;right:-4%!important;bottom:-1%!important;height:29%!important}
-.hmk::before{content:"";position:absolute;left:5%;right:5%;bottom:0;height:74%;border-radius:0 0 50% 50%/0 0 100% 100%;background:linear-gradient(180deg,#fdf4e4,#f0ddbe 46%,#d9bf99);box-shadow:0 6px 12px -9px rgba(62,42,20,.55),inset 0 1.5px 0 rgba(255,255,255,.85)}
-.hmk::after{content:"";position:absolute;left:-2%;right:-2%;top:0;height:66%;border-bottom:1.5px solid rgba(126,96,64,.5);border-radius:0 0 48% 48%/0 0 100% 100%;opacity:.9}
-@keyframes hmkSway{0%,100%{transform:rotate(-1.7deg)}50%{transform:rotate(1.7deg)}}
-@media (prefers-reduced-motion:reduce){.bcard .b3d.asleep .hmk,.sb-head .b3d.asleep .hmk{animation:none}}
+.b3d.asleep{transform-origin:50% 84%;animation:hmkSway 6.6s cubic-bezier(.45,0,.55,1) infinite;will-change:transform;backface-visibility:hidden}
+.bcard .b3d.asleep .hmk,.sb-head .b3d.asleep .hmk{display:block;position:absolute;inset:0;pointer-events:none}
+.b3d.asleep .hmk i{position:absolute;display:block;pointer-events:none;background-repeat:no-repeat;background-size:100% 100%}
+.hmk-back{left:-19%;right:-19%;bottom:2%;height:96%;z-index:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='none'%3E%3Cpath d='M10 3 C 14 28 28 44 42 52' fill='none' stroke='%23a87d4d' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M190 3 C 186 28 172 44 158 52' fill='none' stroke='%23a87d4d' stroke-width='4.2' stroke-linecap='round'/%3E%3Ccircle cx='10' cy='3' r='4' fill='none' stroke='%238c6438' stroke-width='2.6'/%3E%3Ccircle cx='190' cy='3' r='4' fill='none' stroke='%238c6438' stroke-width='2.6'/%3E%3Cpath d='M34 50 C 70 64 130 64 166 50 L164 61 C 130 75 70 75 36 61 Z' fill='%23e9d3ae'/%3E%3C/svg%3E")}
+.hmk-front{left:-17%;right:-17%;bottom:-1%;height:56%;z-index:2;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='none'%3E%3Cpath d='M20 42 C 62 62 138 62 180 42 C 176 80 152 102 100 108 C 48 102 24 80 20 42 Z' fill='%23f7e9d2'/%3E%3Cpath d='M20 42 C 62 62 138 62 180 42 L178 52 C 138 71 62 71 22 52 Z' fill='%23e7d0af'/%3E%3Cpath d='M24 50 C 64 68 136 68 176 50' fill='none' stroke='%23fff8ea' stroke-width='2.6' stroke-linecap='round' opacity='.9'/%3E%3Cpath d='M32 60 C 68 76 132 76 168 60' fill='none' stroke='%23c9a97f' stroke-width='1.4' stroke-dasharray='5 6' opacity='.8'/%3E%3Cpath d='M40 76 C 72 88 128 88 160 76' fill='none' stroke='%23c9a97f' stroke-width='1.2' stroke-dasharray='3 7' opacity='.6'/%3E%3Cpath d='M50 64 L 54 96 M72 70 L 74 102 M94 73 L 95 105 M116 73 L 115 105 M138 70 L 136 102 M160 64 L 154 96' stroke='%23dcc09a' stroke-width='1.1' opacity='.55'/%3E%3Cpath d='M50 102 l -2 10 M64 106 l -1 9 M78 109 l 0 9 M92 110 l 0 9 M108 110 l 0 9 M122 109 l 0 9 M136 106 l 1 9 M150 102 l 2 10' stroke='%23c9a374' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.hmk-rope{width:11px;height:11px;top:43%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f3e2c0,#b58a56);box-shadow:0 1px 3px rgba(90,60,30,.4);z-index:3}
+.hmk-rope-l{left:-9%}
+.hmk-rope-r{right:-9%}
+.hmk-hook{display:none}
+@keyframes hmkSway{0%,100%{transform:translate3d(0,0,0) rotate(-2.2deg)}50%{transform:translate3d(0,0,0) rotate(2.2deg)}}
+@media (prefers-reduced-motion:reduce){.b3d.asleep{animation:none}}
+
+/* ---------- 8. TOUCH + COMPOSITOR HYGIENE ---------- */
+/* Every savings control answers on touchstart, never flashes a tap highlight
+   and never lets a long-press select its label. */
+#view .sv-den,.sv-quick button,.sv-foot button,.sv-w,.sv-table,.sv-badge{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.sv-w{contain:paint}
+/* The grid is a long list inside the scrolling view: keep each group's paint
+   work isolated so shading one bill cannot invalidate the whole board. */
+.sv-group{contain:layout style}

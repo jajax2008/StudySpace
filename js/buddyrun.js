@@ -953,6 +953,8 @@ class BuddyRun {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.05, Math.max(0, (now - this.lastT) / 1000)) * (this.timeScale || 1);
     this.lastT = now;
+    /* A backgrounded game tab must not keep the GPU awake or burn battery. */
+    if (document.hidden || !this.root.isConnected) return;
     if (!this.playing) { this.renderIdle(dt); return; }
     if (this.paused || this.over) { this.renderIdle(dt); return; }
     this.update(dt);

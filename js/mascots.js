@@ -36,18 +36,29 @@ function zTexture() {
   return zTex;
 }
 
-function makeLashes(face) {
-  const mat = new THREE.MeshBasicMaterial({ color: 0x3b3236 });
-  const out = [];
+/* Peaceful closed eyes: one soft arc per eye (a calm ⌒ lid) instead of a
+   squashed eyeball, with a tiny outer lash flick. The group sits just in front
+   of the face and behind StudyBuddy's glasses, so both buddies read the same. */
+function makeClosedEyes(face) {
+  const mat = new THREE.MeshBasicMaterial({ color: 0x463a3e });
+  const geo = new THREE.TorusGeometry(0.118, 0.021, 8, 24, Math.PI);
+  const lashGeo = new THREE.SphereGeometry(0.017, 8, 8);
+  const g = new THREE.Group();
   [-1, 1].forEach((side) => {
-    const lash = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 8, 18, Math.PI), mat);
-    lash.position.set(side * 0.25, 0.075, 0.945);
-    lash.rotation.z = Math.PI;
-    lash.visible = false;
-    face.add(lash);
-    out.push(lash);
+    const arc = new THREE.Mesh(geo, mat);
+    arc.position.set(side * 0.25, 0.055, 0.935);
+    arc.scale.set(1, 0.8, 0.7);
+    arc.rotation.x = -0.05;
+    g.add(arc);
+    const lash = new THREE.Mesh(lashGeo, mat);
+    lash.position.set(side * 0.362, 0.078, 0.928);
+    lash.scale.set(1.5, 0.7, 0.6);
+    g.add(lash);
   });
-  return out;
+  g.name = 'closedEyes';
+  g.visible = false;
+  face.add(g);
+  return g;
 }
 
 class MascotView {
@@ -98,7 +109,11 @@ class MascotView {
 
   build() {
     const host = this.host;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+    /* The little idle cards are decorative: skip MSAA and cap the backing store
+       so two mascots on Home cost a fraction of a full-quality canvas. The
+       interactive fitting room and portraits keep full quality. */
+    const light = this.mode === 'idle' || this.mode === 'sleep';
+    const renderer = new THREE.WebGLRenderer({ antialias: !light, alpha: true, powerPreference: 'low-power' });
     renderer.setClearColor(0x000000, 0);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
@@ -125,24 +140,8 @@ class MascotView {
     this.pivot = new THREE.Group();
     scene.add(this.pivot);
 
-    const study = createStudyBuddy();
-    const life = createLifeBuddy();
-    [study, life].forEach((m) => {
-      const u = m.userData;
-      u.anim = 'idle';
-      u.w = { idle: 1, run: 0, celebrate: 0 };
-      u.spin = 0;
-      u.hb0 = [u.leftHand.position.clone(), u.rightHand.position.clone()];
-      u.eyes = [u.face.getObjectByName('leftEye'), u.face.getObjectByName('rightEye')];
-      u.smile = u.face.getObjectByName('smile');
-      u.lashes = makeLashes(u.face);
-      u.sleepEyes = false;
-      this.pivot.add(m);
-    });
-    this.models.study = study;
-    this.models.life = life;
-
-    if (this.mode === 'sleep' && this.sleeping) this.setSleepVisual(true);
+    /* Models are built on demand by ensureModel(), so a Home card showing one
+       buddy pays for one mascot instead of building both and hiding one. */
 
     /* floating zZz — only visible while asleep */
     const tex = zTexture();
@@ -156,17 +155,15 @@ class MascotView {
     }
 
     this.applyView(true);
+    if (this.mode === 'sleep' && this.sleeping) this.setSleepVisual(true);
   }
 
   applyView(instant) {
     const duo = this.view === 'duo';
-    const showStudy = this.view !== 'life';
-    const showLife = this.view !== 'study';
     const s = duo ? 0.66 : 0.82;
     if (!this.layout) this.layout = {};
-    Object.keys(this.models).forEach((k) => {
-      const m = this.models[k];
-      const show = k === 'study' ? showStudy : showLife;
+    ['study', 'life'].forEach((k) => {
+      const show = k === 'study' ? this.view !== 'life' : this.view !== 'study';
       /* target pose for this view; the render loop eases the rig towards it so
          StudyBuddy / LifeBuddy / Duo swap in place without rebuilding models */
       const L = this.layout[k] = {
@@ -176,18 +173,20 @@ class MascotView {
         s,
         ry: duo ? (k === 'study' ? 0.2 : -0.2) : 0
       };
-      if (!show) { m.visible = false; return; }
+      const m = this.models[k];
+      if (!show) { if (m) m.visible = false; return; }
+      const model = m || this.ensureModel(k);
       if (instant) {
-        m.visible = true;
-        m.position.set(L.x, L.y, L.z);
-        m.rotation.y = L.ry;
-        m.scale.setScalar(L.s);
-      } else if (!m.visible) {
+        model.visible = true;
+        model.position.set(L.x, L.y, L.z);
+        model.rotation.y = L.ry;
+        model.scale.setScalar(L.s);
+      } else if (!model.visible) {
         /* a newly shown buddy grows into place instead of popping */
-        m.visible = true;
-        m.position.set(L.x, L.y, L.z);
-        m.rotation.y = L.ry;
-        m.scale.setScalar(L.s * 0.6);
+        model.visible = true;
+        model.position.set(L.x, L.y, L.z);
+        model.rotation.y = L.ry;
+        model.scale.setScalar(L.s * 0.6);
       }
     });
     if (this.pivot) this.pivot.rotation.y = this.yaw;
@@ -232,8 +231,9 @@ class MascotView {
   }
 
   setSleepVisual(on) {
-    /* A hammock element lives beside the canvas so the sleeping pose can rest
-       in it. Only the CSS decides which hosts show it. */
+    /* The hammock is two decorative layers beside the canvas: a far rim behind
+       the buddy and the near cloth in front, so the buddy looks tucked inside.
+       Only the CSS decides which hosts show it. */
     if (this.host) {
       this.host.classList.toggle('asleep', !!on);
       let hmk = this.host.querySelector('.hmk');
@@ -241,22 +241,51 @@ class MascotView {
         hmk = document.createElement('span');
         hmk.className = 'hmk';
         hmk.setAttribute('aria-hidden', 'true');
+        hmk.innerHTML = '<i class="hmk-rope hmk-rope-l"></i><i class="hmk-rope hmk-rope-r"></i>' +
+          '<i class="hmk-back"></i><i class="hmk-hook"></i><i class="hmk-front"></i>';
         this.host.appendChild(hmk);
       } else if (!on && hmk) {
         hmk.parentNode.removeChild(hmk);
       }
     }
-    Object.keys(this.models).forEach((k) => {
-      const u = this.models[k].userData;
-      if (u.lashes) u.lashes.forEach((l) => { l.visible = !!on; });
-      u.sleepEyes = !!on;
-      if (!on) {
-        u.bodyGroup.position.y = 0;
-        u.bodyGroup.rotation.set(0, 0, 0);
-        u.bodyGroup.scale.set(1, 1, 1);
-      }
-    });
+    Object.keys(this.models).forEach((k) => this.paintSleep(this.models[k], on));
     if (!on) this.zzz.forEach((sp) => { sp.visible = false; sp.material.opacity = 0; });
+  }
+
+  /* Build a mascot the first time a view asks for it. Geometry and materials
+     are created once per view and reused for every render. */
+  ensureModel(kind) {
+    if (this.models[kind]) return this.models[kind];
+    const m = kind === 'life' ? createLifeBuddy() : createStudyBuddy();
+    const u = m.userData;
+    u.anim = 'idle';
+    u.w = { idle: 1, run: 0, celebrate: 0 };
+    u.spin = 0;
+    u.hb0 = [u.leftHand.position.clone(), u.rightHand.position.clone()];
+    u.eyes = [u.face.getObjectByName('leftEye'), u.face.getObjectByName('rightEye')].filter(Boolean);
+    u.smile = u.face.getObjectByName('smile');
+    u.closed = makeClosedEyes(u.face);
+    u.sleepEyes = false;
+    m.visible = false;
+    this.pivot.add(m);
+    this.models[kind] = m;
+    if (this.sleeping) this.paintSleep(m, true);
+    return m;
+  }
+
+  paintSleep(m, on) {
+    const u = m.userData;
+    if (u.eyes) u.eyes.forEach((e) => { e.visible = !on; });
+    if (u.closed) {
+      u.closed.visible = !!on;
+      if (!on) u.closed.scale.set(1, 1, 1);
+    }
+    u.sleepEyes = !!on;
+    if (!on) {
+      u.bodyGroup.position.y = 0;
+      u.bodyGroup.rotation.set(0, 0, 0);
+      u.bodyGroup.scale.set(1, 1, 1);
+    }
   }
 
   bind() {
@@ -293,7 +322,7 @@ class MascotView {
     if (!this.renderer || !this.host) return;
     const w = Math.max(24, this.host.clientWidth || 80);
     const h = Math.max(24, this.host.clientHeight || 80);
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(this.mode === 'fitting' || this.mode === 'portrait' ? 2 : 1.6, window.devicePixelRatio || 1);
     /* only touch the drawing buffer when something actually changed — calling
        setSize every switch reallocates the canvas and stutters the room */
     if (this._dpr !== dpr) { this.renderer.setPixelRatio(dpr); this._dpr = dpr; }
@@ -323,13 +352,15 @@ class MascotView {
     const dt = Math.min(0.05, Math.max(0, (now - (this.last || now)) / 1000));
     this.last = now;
 
-    /* Idle mascots only need ~30fps and nothing while off-screen or hidden.
-       While a fitting room is open they pause completely so the room gets the
-       whole GPU. */
-    if (this.mode === 'idle' && !this.free) {
+    /* Idle mascots breathe slowly, so 20fps looks identical to 60 and leaves
+       the main thread free. Sleeping ones move even less and run at ~15fps.
+       Nothing runs off-screen, in a hidden tab, or while a fitting room is
+       open. */
+    if (!this.free) {
       if (fittingViews > 0) return;
       this.frames++;
-      if (this.frames % 2) return;
+      if (this.mode === 'idle' && this.frames % 3) return;
+      if (this.sleeping && this.frames % 4) return;
     }
     if (!this.visible || document.hidden) return;
     this.t += dt;
@@ -371,7 +402,7 @@ class MascotView {
         if (m.userData.anim !== 'idle') m.userData.anim = 'idle';
         animateMascot(m, this.animT, duo ? (m === this.models.study ? 0 : 1.7) : 0, dt);
         m.userData.sleepEyes = false;
-        if (m.userData.lashes) m.userData.lashes.forEach((l) => { if (l.visible) l.visible = false; });
+        if (m.userData.closed && m.userData.closed.visible) this.paintSleep(m, false);
       });
       this.zzz.forEach((sp) => { sp.visible = false; });
     }
@@ -382,22 +413,30 @@ class MascotView {
   applySleep(m, t, dt) {
     const u = m.userData;
     if (!u.hb0) u.hb0 = [u.leftHand.position.clone(), u.rightHand.position.clone()];
-    const sy = 1 + 0.028 * Math.sin(t * 1.25);
+    const sy = 1 + 0.026 * Math.sin(t * 1.15);
     const sx = 1 / Math.sqrt(sy);
-    u.bodyGroup.position.y = -0.06 + Math.sin(t * 1.1) * 0.025;
-    u.bodyGroup.rotation.x = lerp(u.bodyGroup.rotation.x, 0.15, Math.min(1, dt * 5));
-    u.bodyGroup.rotation.z = Math.sin(t * 0.5) * 0.025;
+    u.bodyGroup.position.y = -0.08 + Math.sin(t * 1.05) * 0.022;
+    u.bodyGroup.rotation.x = lerp(u.bodyGroup.rotation.x, 0.16, Math.min(1, dt * 5));
+    u.bodyGroup.rotation.z = Math.sin(t * 0.48) * 0.022;
     u.bodyGroup.scale.set(sx, sy, sx);
 
     u.ears.forEach((e, i) => {
       const s = i ? 1 : -1;
       e.rotation.z = lerp(e.rotation.z, s * 0.34, Math.min(1, dt * 4));
     });
-    u.eyes.forEach((e) => { e.scale.y += (0.1 - e.scale.y) * Math.min(1, dt * 12); });
+    /* the closed lids settle into a relaxed, slightly flatter arc */
+    if (u.closed) {
+      const k = Math.min(1, dt * 6);
+      u.closed.scale.y += (0.94 + Math.sin(t * 0.9) * 0.02 - u.closed.scale.y) * k;
+    }
     if (u.smile) u.smile.scale.set(1, 0.3, 1);
+    /* Hands come off the sides and rest together on the belly, tucked under the
+       hammock cloth, instead of floating up like little posts. */
     [u.leftHand, u.rightHand].forEach((h, i) => {
       const b = u.hb0[i];
-      h.position.set(b.x * 0.93, b.y - 0.08, b.z + 0.06);
+      h.position.x += (b.x * 0.30 - h.position.x) * Math.min(1, dt * 4);
+      h.position.y += ((b.y - 0.12) - h.position.y) * Math.min(1, dt * 4);
+      h.position.z += ((b.z + 0.31) - h.position.z) * Math.min(1, dt * 4);
     });
     if (u.sprout) {
       u.sprout.rotation.x = lerp(u.sprout.rotation.x, 0.36, Math.min(1, dt * 4));

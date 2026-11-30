@@ -142,7 +142,13 @@
     function svSaved(sv) {
       return (sv.tiles || []).reduce(function (a, t) { return a + (t && t.on ? Number(t.v) || 0 : 0) }, 0);
     }
-    function svSaveSoon() { clearTimeout(svSaveT); svSaveT = setTimeout(function () { save() }, 240) }
+    /* Taps come in bursts; write once the burst settles instead of blocking the
+       tap with a synchronous localStorage write. Flushed on hide so nothing is
+       ever lost if the app is swiped away. */
+    function svSaveSoon() { clearTimeout(svSaveT); svSaveT = setTimeout(function () { svSaveT = 0; save() }, 320) }
+    function svFlush() { if (svSaveT) { clearTimeout(svSaveT); svSaveT = 0; save() } }
+    window.addEventListener('pagehide', svFlush);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) svFlush() });
     function svRound(n) { n = Math.round((Number(n) || 0) / 10) * 10; return Math.max(10, n) }
 
     /* Tiles grouped by bill, smallest first, keeping their index so a tap can
@@ -325,8 +331,8 @@
           s.style.animationDelay = (i * 45) + 'ms';
           s.style.setProperty('--cr', (Math.random() * 220 - 110).toFixed(0) + 'deg');
           s.style.setProperty('--cy', (-16 - Math.random() * 46).toFixed(0) + 'px');
+          s.addEventListener('animationend', function () { if (s.parentNode) s.parentNode.removeChild(s) });
           head.appendChild(s);
-          setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s) }, 1500);
         })(i);
       }
     }
@@ -355,15 +361,16 @@
       document.body.appendChild(fly);
       var dx = (b.left + b.width / 2) - (a.left + a.width / 2);
       var dy = (b.top + b.height * 0.42) - (a.top + a.height / 2);
-      fly.animate([
+      var anim = fly.animate([
         { transform: 'translate3d(0,0,0) scale(1) rotate(0deg)', opacity: 1 },
         { transform: 'translate3d(' + (dx * 0.45) + 'px,' + (dy * 0.3 - 46) + 'px,0) scale(.92) rotate(-9deg)', opacity: 1, offset: 0.5 },
         { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(.52) rotate(14deg)', opacity: 0 }
       ], { duration: 620, easing: 'cubic-bezier(.32,.72,.3,1)' });
-      setTimeout(function () {
+      /* remove the flying bill the moment its transition ends, not on a timer */
+      anim.onfinish = function () {
         if (fly.parentNode) fly.parentNode.removeChild(fly);
         svBumpJar();
-      }, 650);
+      };
     }
 
     function svPop(el, on) {
@@ -383,8 +390,8 @@
           var a = (i / 4) * Math.PI * 2 + Math.random();
           s.style.setProperty('--sx', (Math.cos(a) * (14 + Math.random() * 12)).toFixed(1) + 'px');
           s.style.setProperty('--sy', (Math.sin(a) * (12 + Math.random() * 10) - 6).toFixed(1) + 'px');
+          s.addEventListener('animationend', function () { if (s.parentNode) s.parentNode.removeChild(s) });
           el.appendChild(s);
-          setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s) }, 640);
         })(i);
       }
     }

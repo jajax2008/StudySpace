@@ -7,10 +7,10 @@
 
 /* ---------- AURORA BACKDROP ---------- */
 #ssAura{position:fixed;inset:-18%;z-index:0;pointer-events:none;overflow:hidden;contain:strict}
-#ssAura i{position:absolute;display:block;border-radius:50%;filter:blur(52px);opacity:.5;will-change:transform}
+#ssAura i{position:absolute;display:block;border-radius:50%;opacity:.46;will-change:transform}
 #ssAura i:nth-child(1){width:56vmax;height:56vmax;left:-16vmax;top:-18vmax;background:radial-gradient(circle at 32% 32%,color-mix(in srgb,var(--accent) 60%,transparent),transparent 68%);animation:ssDrift1 46s ease-in-out infinite alternate}
-#ssAura i:nth-child(2){width:44vmax;height:44vmax;right:-14vmax;top:18vmax;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--accent) 42%,transparent),transparent 70%);filter:blur(58px) hue-rotate(38deg);animation:ssDrift2 58s ease-in-out infinite alternate}
-#ssAura i:nth-child(3){width:50vmax;height:50vmax;left:-10vmax;bottom:-20vmax;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--accent) 34%,transparent),transparent 72%);filter:blur(62px) hue-rotate(-30deg);animation:ssDrift3 64s ease-in-out infinite alternate}
+#ssAura i:nth-child(2){width:44vmax;height:44vmax;right:-14vmax;top:18vmax;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--accent) 36%,#7fb0a0 18%),transparent 72%);animation:ssDrift2 58s ease-in-out infinite alternate}
+#ssAura i:nth-child(3){width:50vmax;height:50vmax;left:-10vmax;bottom:-20vmax;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--accent) 30%,#d9b98a 16%),transparent 74%);animation:ssDrift3 64s ease-in-out infinite alternate}
 @keyframes ssDrift1{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(6vmax,4vmax,0) scale(1.08)}}
 @keyframes ssDrift2{from{transform:translate3d(0,0,0) scale(1.06)}to{transform:translate3d(-5vmax,6vmax,0) scale(.94)}}
 @keyframes ssDrift3{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(4vmax,-5vmax,0) scale(1.1)}}

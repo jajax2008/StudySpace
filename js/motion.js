@@ -91,6 +91,9 @@
     document.addEventListener('pointerdown', function (e) {
       var target = e.target.closest && e.target.closest('button,.tile,.ht,.subcard,.choice-btn');
       if (!target || target.disabled) return;
+      /* Savings bills paint their own marker sweep; a ripple on top of that
+         reads as a flash, so they opt out. */
+      if (target.classList.contains('sv-bill') || target.classList.contains('sv-den')) return;
       try {
         var box = target.getBoundingClientRect();
         var size = Math.max(box.width, box.height) * 1.7;
