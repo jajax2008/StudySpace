@@ -61,17 +61,52 @@ html.ss-booting #qabk{opacity:0!important;visibility:hidden!important;pointer-ev
 .fc-lab{display:block;margin:0 0 6px}
 .fc-lab select{margin-top:4px}
 
-/* ---------- 5. SAVINGS (ipon challenge) ---------- */
-.sv-head{position:relative;display:flex;align-items:center;gap:14px;padding:16px;margin:4px 0 10px;border-radius:24px;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 24%,var(--line));background:radial-gradient(140px 100px at 92% -10%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 70%),linear-gradient(160deg,color-mix(in srgb,var(--accent) 12%,var(--card)),var(--card));box-shadow:var(--lift);transition:border-color .4s ease}
-.sv-head.done{border-color:color-mix(in srgb,#d9a641 60%,var(--line))}
-.sv-head .sv-num{font-size:30px;font-weight:800;letter-spacing:-1.2px;line-height:1.08;font-variant-numeric:tabular-nums}
-.sv-head .sv-cap{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;font-weight:800;color:var(--muted)}
-.sv-head .sv-of{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
-.sv-head .sv-of b{color:var(--ink);font-variant-numeric:tabular-nums}
+/* ---------- 5. SAVINGS (jars) ---------- */
+/* One card per jar: a tap counter per bill, an undo button, a live action log
+   and a swipeable shelf of jars. Motion is transform/opacity only. */
+.sv-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#view .sv-undo{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:7px 12px;border-radius:12px;font-size:12.5px;font-weight:700;letter-spacing:-.1px;color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 26%,var(--line));box-shadow:none;transition:transform .16s cubic-bezier(.34,1.4,.5,1),opacity .2s ease,background .2s ease,border-color .2s ease}
+#view .sv-undo svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#view .sv-undo:active{transform:scale(.94)}
+#view .sv-undo[disabled]{opacity:.42;background:transparent;border-color:color-mix(in srgb,var(--line) 82%,transparent);color:var(--muted);pointer-events:none}
+
+/* shelf: pills + a row of dots that stretch to the active jar */
+.sv-shelf{margin:14px 0 12px}
+.sv-pills{display:flex;gap:6px;overflow-x:auto;padding:3px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.sv-pills::-webkit-scrollbar{display:none}
+#view .sv-pill{flex:none;min-height:36px;padding:7px 13px;border-radius:12px;font-size:12.5px;font-weight:700;white-space:nowrap;color:var(--muted);background:color-mix(in srgb,var(--card) 82%,transparent);border:1px solid color-mix(in srgb,var(--line) 82%,transparent);box-shadow:none;transition:transform .18s cubic-bezier(.34,1.4,.5,1),background .22s ease,color .22s ease,border-color .22s ease}
+#view .sv-pill.on{color:var(--on);background:var(--accent);border-color:transparent;box-shadow:0 8px 16px -12px color-mix(in srgb,var(--accent) 90%,transparent)}
+#view .sv-pill:active{transform:scale(.95)}
+#view .sv-pilladd{color:var(--accent);background:transparent;border:1.5px dashed color-mix(in srgb,var(--accent) 34%,var(--line))}
+#view .sv-pilladd b{margin-right:5px;font-size:13px;line-height:1}
+.sv-dots{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:9px;height:8px}
+.sv-dots i{display:block;width:6px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--line) 92%,transparent);transform:scaleX(1);transition:transform .3s cubic-bezier(.22,.9,.3,1),background .3s ease}
+.sv-dots i.on{background:var(--accent);transform:scaleX(2.4)}
+
+.sv-stage{position:relative;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.sv-pane{will-change:transform,opacity}
+.sv-jhead{display:flex;align-items:center;gap:10px;margin:0 2px 8px}
+.sv-jt{flex:1;min-width:0}
+.sv-jt b{display:block;font-size:14px;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-jt small{display:block;margin-top:1px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view .sv-pin{display:inline-flex;align-items:center;gap:5px;flex:none;min-height:30px;padding:5px 9px;border-radius:10px;font-size:11px;font-weight:700;color:var(--muted);background:color-mix(in srgb,var(--card) 80%,transparent);border:1px solid color-mix(in srgb,var(--line) 86%,transparent);box-shadow:none;transition:transform .18s cubic-bezier(.34,1.4,.5,1),background .22s ease,color .22s ease,border-color .22s ease}
+#view .sv-pin svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#view .sv-pin.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--card));border-color:color-mix(in srgb,var(--accent) 34%,var(--line))}
+#view .sv-pin:active{transform:scale(.94)}
+#view .sv-pin.bump{animation:svPinBump .4s cubic-bezier(.34,1.5,.5,1)}
+@keyframes svPinBump{0%{transform:scale(1)}40%{transform:scale(1.09)}100%{transform:scale(1)}}
+
+.sv-hero{position:relative;display:flex;align-items:center;gap:14px;padding:16px;margin:0 0 10px;border-radius:24px;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 24%,var(--line));background:radial-gradient(140px 100px at 92% -10%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 70%),linear-gradient(160deg,color-mix(in srgb,var(--accent) 12%,var(--card)),var(--card));box-shadow:var(--lift);transition:border-color .4s ease}
+.sv-hero.done{border-color:color-mix(in srgb,#d9a641 60%,var(--line))}
+.sv-hero-t{flex:1;min-width:0}
+.sv-hero .sv-num{font-size:30px;font-weight:800;letter-spacing:-1.2px;line-height:1.08;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-hero .sv-cap{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;font-weight:800;color:var(--muted)}
+.sv-hero .sv-of{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
+.sv-hero .sv-of b{color:var(--ink);font-variant-numeric:tabular-nums}
 .sv-jarwrap{flex:none;margin-left:auto;padding:7px;border-radius:18px;background:color-mix(in srgb,var(--card) 55%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 14%,var(--line))}
 .sv-prog{height:9px;border-radius:8px;background:color-mix(in srgb,var(--line) 78%,transparent);overflow:hidden;margin:0 0 10px}
-.sv-prog i{display:block;height:100%;border-radius:8px;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 70%,#fff),var(--accent));transition:transform .55s cubic-bezier(.22,.8,.3,1);will-change:transform}
-.sv-hint{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+.sv-prog i{display:block;height:100%;border-radius:8px;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 70%,#fff),var(--accent));transition:transform .5s cubic-bezier(.22,.8,.3,1);will-change:transform}
+.sv-hint{font-size:12.5px;color:var(--muted);margin:0 0 13px}
 .sv-badge{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:11px 13px;border-radius:16px;border:1px solid color-mix(in srgb,#d9a641 42%,var(--line));background:linear-gradient(150deg,color-mix(in srgb,#f3cf7a 26%,var(--card)),var(--card));box-shadow:var(--lift)}
 .sv-badge[hidden]{display:none}
 .sv-badge.pop{animation:svBadge .5s cubic-bezier(.34,1.4,.5,1) both}
@@ -83,81 +118,113 @@ html.ss-booting #qabk{opacity:0!important;visibility:hidden!important;pointer-ev
 .sv-conf:nth-child(3n){background:#e0b45c}
 .sv-conf:nth-child(3n+1){background:#c98fa6}
 @keyframes svConf{0%{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1)}100%{opacity:0;transform:translate3d(14px,var(--cy,-46px),0) rotate(var(--cr,120deg)) scale(.7)}}
-.sv-group{margin:0 0 15px;content-visibility:auto;contain-intrinsic-size:auto 190px}
-.sv-gh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 2px 7px}
-.sv-gh b{font-size:12.5px;font-weight:800;letter-spacing:.01em}
-.sv-gh span{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-.sv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:7px}
-#view .sv-bill{--bd:#7fae8b;position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px;padding:7px 3px 6px;border-radius:16px;border:1px solid color-mix(in srgb,var(--bd) 32%,var(--line));background:linear-gradient(165deg,color-mix(in srgb,var(--bd) 12%,var(--card)),color-mix(in srgb,var(--bd) 6%,var(--card)));color:var(--ink);font-weight:800;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.05;overflow:hidden;cursor:pointer;box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--bd) 18%,transparent);transition:transform .18s cubic-bezier(.34,1.4,.5,1),border-color .22s ease,box-shadow .25s ease,color .26s ease .1s;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-#view .sv-bill[data-den="20"]{--bd:#c08a45}
-#view .sv-bill[data-den="50"]{--bd:#5f93b5}
-#view .sv-bill[data-den="100"]{--bd:#a86f8c}
-#view .sv-bill[data-den="500"]{--bd:#8a77b5}
-#view .sv-bill[data-den="1000"]{--bd:#b1854a}
-#view .sv-bill:active{transform:scale(.95)}
-.sv-bill .sv-amt,.sv-bill small{position:relative;z-index:2}
-.sv-bill small{font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;font-weight:700;opacity:.6}
-/* Hand-shaded marker fill. The old version animated clip-path, which made
-   Android repaint the tile and briefly flash the raw pink ink layer before the
-   clip applied. This one slides a real painted layer up on the compositor and
-   sweeps a soft highlighter streak across it: no clip-path, no repaint flash. */
-.sv-ink{position:absolute;left:-2px;right:-2px;top:-2px;bottom:-2px;z-index:1;border-radius:inherit;overflow:hidden;background:linear-gradient(158deg,color-mix(in srgb,var(--bd) 86%,#fff),color-mix(in srgb,var(--bd) 82%,#000));transform:translate3d(0,calc(100% + 4px),0);transition:transform .46s cubic-bezier(.26,.74,.22,1);backface-visibility:hidden;pointer-events:none}
-.sv-ink::after{content:"";position:absolute;inset:-8%;background:repeating-linear-gradient(98deg,rgba(255,255,255,.14) 0 3px,rgba(0,0,0,.055) 3px 6px)}
-.sv-ink::before{content:"";position:absolute;inset:-30% -60%;transform:translate3d(-70%,0,0) rotate(9deg);background:linear-gradient(90deg,transparent 36%,rgba(255,255,255,.32) 47%,transparent 58%)}
-#view .sv-bill.on{border-color:color-mix(in srgb,var(--bd) 70%,transparent);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.16);box-shadow:0 10px 18px -13px color-mix(in srgb,var(--bd) 92%,transparent),inset 0 0 0 1px rgba(255,255,255,.22)}
-#view .sv-bill.on .sv-ink{transform:translate3d(0,0,0)}
-#view .sv-bill.on .sv-ink::before{animation:svStroke .58s cubic-bezier(.3,.7,.25,1) .03s both}
-@keyframes svStroke{from{transform:translate3d(-70%,0,0) rotate(9deg)}to{transform:translate3d(70%,0,0) rotate(9deg)}}
-#view .sv-bill.on small{opacity:.92;color:rgba(255,255,255,.88)}
-.sv-chk{position:absolute;top:3px;right:3px;z-index:3;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:9px;font-weight:900;line-height:1;color:#2f6d4c;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);opacity:0;transform:scale(.35) rotate(-30deg);transition:opacity .2s ease,transform .32s cubic-bezier(.34,1.7,.5,1);pointer-events:none}
-#view .sv-bill.on .sv-chk{opacity:1;transform:none}
-#view .sv-bill.pop{animation:svPop .44s cubic-bezier(.34,1.5,.5,1)}
-#view .sv-bill.unpop{animation:svUnpop .34s ease}
-@keyframes svPop{0%{transform:scale(1)}38%{transform:scale(1.09)}72%{transform:scale(.975)}100%{transform:scale(1)}}
-@keyframes svUnpop{0%{transform:scale(1)}45%{transform:scale(.93)}100%{transform:scale(1)}}
-.sv-spk{position:absolute;left:50%;top:44%;z-index:4;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#fff;box-shadow:0 0 4px rgba(255,255,255,.7);pointer-events:none;animation:svSpk .6s cubic-bezier(.2,.7,.3,1) forwards}
-@keyframes svSpk{0%{opacity:1;transform:translate3d(0,0,0) scale(.35)}100%{opacity:0;transform:translate3d(var(--sx,0),var(--sy,-20px),0) scale(1.15)}}
-.sv-tablewrap{margin:18px 0 6px;border-radius:18px;overflow:hidden;border:1px solid color-mix(in srgb,var(--line) 88%,transparent);background:color-mix(in srgb,var(--card) 93%,transparent)}
-.sv-table{width:100%;border-collapse:collapse;font-size:12.5px}
-.sv-table th{padding:9px 11px;font-size:9.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);text-align:right;background:color-mix(in srgb,var(--accent) 6%,transparent)}
-.sv-table th:first-child,.sv-table td:first-child{text-align:left}
-.sv-table td{padding:10px 11px;text-align:right;font-variant-numeric:tabular-nums;border-top:1px solid color-mix(in srgb,var(--line) 68%,transparent)}
-.sv-table tfoot td{font-weight:800;border-top:1.5px solid color-mix(in srgb,var(--accent) 34%,var(--line));background:color-mix(in srgb,var(--accent) 7%,transparent)}
-.sv-table tfoot small{font-weight:600;color:var(--muted);font-size:10.5px}
-.sv-dot{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:7px;vertical-align:1px}
-.sv-setup{margin-top:6px}
-.sv-quick{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 4px}
-.sv-quick button{padding:8px 12px;font-size:13px;min-height:36px;border-radius:11px;background:color-mix(in srgb,var(--accent) 9%,var(--card));color:var(--ink);border:1px solid color-mix(in srgb,var(--line) 90%,transparent);box-shadow:none}
-.sv-lab{display:block;margin:16px 0 8px;font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
-.sv-dens{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-#view .sv-den{min-height:40px;padding:7px 4px;border-radius:12px;font-size:13px;font-weight:800;background:color-mix(in srgb,var(--card) 94%,transparent);color:var(--muted);border:1.5px dashed color-mix(in srgb,var(--line) 90%,transparent);box-shadow:none}
-#view .sv-den.on{color:var(--ink);border-style:solid;border-color:color-mix(in srgb,var(--accent) 46%,var(--line));background:color-mix(in srgb,var(--accent) 12%,var(--card))}
-.sv-tip{font-size:11.5px;color:var(--muted);margin:10px 0 0;line-height:1.5}
-.sv-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.sv-foot button{flex:1 1 auto;min-width:96px;font-size:12.5px;padding:9px 8px}
+
+/* tap counters: one button per bill, shaded while it holds deposits */
+.sv-dens{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 16px}
+#view .sv-den-btn{--bd:#7fae8b;position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:72px;padding:9px 4px 8px;border-radius:18px;border:1px solid color-mix(in srgb,var(--bd) 34%,var(--line));background:linear-gradient(165deg,color-mix(in srgb,var(--bd) 12%,var(--card)),color-mix(in srgb,var(--bd) 5%,var(--card)));color:var(--ink);font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.05;overflow:hidden;cursor:pointer;box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--bd) 16%,transparent);transition:transform .18s cubic-bezier(.34,1.4,.5,1),border-color .22s ease,box-shadow .25s ease,color .26s ease .08s;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#view .sv-den-btn[data-den="20"]{--bd:#c08a45}
+#view .sv-den-btn[data-den="50"]{--bd:#5f93b5}
+#view .sv-den-btn[data-den="100"]{--bd:#a86f8c}
+#view .sv-den-btn[data-den="500"]{--bd:#8a77b5}
+#view .sv-den-btn[data-den="1000"]{--bd:#b1854a}
+#view .sv-den-btn:active{transform:scale(.955)}
+.sv-damt,.sv-den-btn small{position:relative;z-index:2}
+#view .sv-den-btn small{font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;opacity:.58}
+/* The shade slides up from below on the compositor, then a highlighter streak
+   sweeps across it. No clip-path, so Android never repaints the whole tile. */
+.sv-ink{position:absolute;left:-2px;right:-2px;top:-2px;bottom:-2px;z-index:1;border-radius:inherit;overflow:hidden;background:linear-gradient(158deg,color-mix(in srgb,var(--bd) 86%,#fff),color-mix(in srgb,var(--bd) 82%,#000));transform:translate3d(0,calc(100% + 4px),0);transition:transform .44s cubic-bezier(.26,.74,.22,1);backface-visibility:hidden;pointer-events:none}
+.sv-ink::after{content:"";position:absolute;inset:-8%;background:repeating-linear-gradient(98deg,rgba(255,255,255,.13) 0 3px,rgba(0,0,0,.055) 3px 6px)}
+.sv-ink::before{content:"";position:absolute;inset:-30% -60%;transform:translate3d(-80%,0,0) rotate(9deg);background:linear-gradient(90deg,transparent 36%,rgba(255,255,255,.34) 47%,transparent 58%)}
+#view .sv-den-btn.on{border-color:color-mix(in srgb,var(--bd) 70%,transparent);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.16);box-shadow:0 10px 18px -13px color-mix(in srgb,var(--bd) 92%,transparent),inset 0 0 0 1px rgba(255,255,255,.22)}
+#view .sv-den-btn.on .sv-ink{transform:translate3d(0,0,0)}
+#view .sv-den-btn.on .sv-ink::before{animation:svStroke .56s cubic-bezier(.3,.7,.25,1) .02s both}
+#view .sv-den-btn.sweep .sv-ink::before{animation:svStroke .56s cubic-bezier(.3,.7,.25,1) both}
+#view .sv-den-btn.on small{opacity:.92;color:rgba(255,255,255,.88)}
+@keyframes svStroke{from{transform:translate3d(-80%,0,0) rotate(9deg)}to{transform:translate3d(80%,0,0) rotate(9deg)}}
+.sv-count{position:absolute;top:6px;right:6px;z-index:3;min-width:24px;height:19px;padding:0 5px;border-radius:10px;display:grid;place-items:center;font-size:10.5px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--bd);background:color-mix(in srgb,var(--card) 92%,transparent);box-shadow:0 2px 6px -2px rgba(0,0,0,.3),inset 0 0 0 1px color-mix(in srgb,var(--bd) 38%,transparent);opacity:0;transform:scale(.4);transition:opacity .2s ease,transform .3s cubic-bezier(.34,1.6,.5,1);pointer-events:none}
+.sv-count.on{opacity:1;transform:none}
+#view .sv-den-btn.on .sv-count{color:#fff;background:rgba(255,255,255,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.38)}
+.sv-count.bump{animation:svCountBump .42s cubic-bezier(.34,1.5,.5,1)}
+@keyframes svCountBump{0%{transform:scale(1)}38%{transform:scale(1.26)}72%{transform:scale(.95)}100%{transform:scale(1)}}
+
+/* recent activity: newest first, its own scroll area */
+.sv-histwrap{margin:0 0 8px;border-radius:20px;border:1px solid color-mix(in srgb,var(--line) 86%,transparent);background:color-mix(in srgb,var(--card) 90%,transparent);overflow:hidden;box-shadow:var(--lift);contain:paint}
+.sv-histh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:11px 13px 9px}
+.sv-histh b{font-size:12px;letter-spacing:.02em}
+.sv-histh small{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sv-hist{max-height:min(44vh,296px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 7px 8px;contain:content}
+.sv-hrow{display:flex;align-items:center;gap:9px;padding:8px 6px;border-radius:11px;max-height:44px;overflow:hidden;animation:svRowIn .3s cubic-bezier(.22,.9,.3,1) both}
+.sv-hrow+.sv-hrow{border-top:1px solid color-mix(in srgb,var(--line) 64%,transparent)}
+.sv-hrow.out{animation:svRowOut .2s cubic-bezier(.4,0,.8,.4) forwards}
+.sv-hdot{flex:none;width:8px;height:8px;border-radius:3px}
+.sv-hamt{flex:1;min-width:0;display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.sv-hamt b{font-size:12px;font-weight:900;color:var(--accent)}
+.sv-htime{flex:none;font-size:10.5px;color:var(--muted);white-space:nowrap}
+.sv-hempty{padding:14px 6px 18px;font-size:12px;color:var(--muted);text-align:center}
+@keyframes svRowIn{from{opacity:0;transform:translate3d(0,-7px,0)}to{opacity:1;transform:none}}
+@keyframes svRowOut{from{opacity:1;transform:none;max-height:44px}to{opacity:0;transform:translate3d(14px,0,0);max-height:0;padding-top:0;padding-bottom:0;border-top-color:transparent}}
+
+/* first run */
+.sv-empty{padding:22px 6px 8px;text-align:center}
+.sv-empty-jar{display:flex;justify-content:center;margin-bottom:10px}
+.sv-empty .sub{max-width:300px;margin:0 auto 16px}
+#view .sv-empty .sv-create{width:auto;display:inline-block;padding:0 26px;min-height:46px}
+.sv-quicktip{font-size:11.5px;color:var(--muted);margin:14px auto 0;max-width:300px;line-height:1.5}
+.sv-create{width:100%;min-height:48px;border-radius:15px;font-size:14.5px;font-weight:800;letter-spacing:-.2px;background:var(--accent);color:var(--on);box-shadow:0 14px 26px -16px color-mix(in srgb,var(--accent) 92%,transparent);transition:transform .18s cubic-bezier(.34,1.4,.5,1)}
+.sv-create:active{transform:scale(.975)}
+
+/* new saving sheet */
+.sv-sheet{position:fixed;inset:0;z-index:1150;display:flex;align-items:flex-end;justify-content:center}
+.sv-scrim{position:absolute;inset:0;background:rgba(12,18,15,.44);opacity:0;transition:opacity .26s ease;will-change:opacity}
+.sv-sheet.in .sv-scrim{opacity:1}
+.sv-sheetcard{position:relative;z-index:2;width:100%;max-width:496px;padding:8px 16px calc(18px + env(safe-area-inset-bottom,0px));border-radius:26px 26px 0 0;background:var(--card);color:var(--ink);border:1px solid color-mix(in srgb,var(--line) 90%,transparent);box-shadow:0 -18px 50px -24px rgba(10,18,14,.7);transform:translate3d(0,100%,0);transition:transform .34s cubic-bezier(.22,.9,.3,1);will-change:transform;max-height:92vh;overflow-y:auto;overscroll-behavior:contain}
+.sv-sheet.in .sv-sheetcard{transform:translate3d(0,0,0)}
+@media(min-width:560px){
+  .sv-sheet{align-items:center;padding:20px}
+  .sv-sheetcard{border-radius:26px;transform:translate3d(0,18px,0) scale(.97);opacity:.65;transition:transform .3s cubic-bezier(.22,.9,.3,1),opacity .24s ease}
+  .sv-sheet.in .sv-sheetcard{transform:none;opacity:1}
+}
+.sv-grab{width:38px;height:4px;border-radius:3px;margin:2px auto 10px;background:color-mix(in srgb,var(--line) 92%,transparent)}
+.sv-shh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.sv-shh b{font-size:16px;letter-spacing:-.3px}
+.sv-shx{width:32px;height:32px;min-height:32px;padding:0;border-radius:10px;display:grid;place-items:center;font-size:20px;line-height:1;color:var(--muted);background:color-mix(in srgb,var(--line) 40%,transparent);box-shadow:none}
+.sv-shl{display:block;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.sv-shl input{margin-top:6px;width:100%;font-size:15px;font-weight:600;text-transform:none;letter-spacing:normal;color:var(--ink);background:var(--bg);border:1px solid color-mix(in srgb,var(--line) 94%,transparent);border-radius:12px;padding:11px 12px}
+.sv-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px;padding:4px;border-radius:14px;background:color-mix(in srgb,var(--line) 34%,transparent)}
+.sv-mode{min-height:40px;border-radius:11px;font-size:12.5px;font-weight:700;color:var(--muted);background:transparent;box-shadow:none;transition:transform .18s ease,background .22s ease,color .22s ease}
+.sv-mode.on{color:var(--on);background:var(--accent);box-shadow:0 6px 14px -10px color-mix(in srgb,var(--accent) 90%,transparent)}
+.sv-mode:active{transform:scale(.97)}
+.sv-goalwrap[hidden]{display:none}
+.sv-quick{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 14px}
+.sv-quick button{padding:7px 12px;font-size:12.5px;min-height:34px;border-radius:10px;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--accent) 9%,var(--card));border:1px solid color-mix(in srgb,var(--line) 90%,transparent);box-shadow:none;transition:transform .16s ease}
+.sv-quick button:active{transform:scale(.95)}
+.sv-shtip{font-size:11.5px;line-height:1.5;color:var(--muted);margin:0 0 14px}
 .sv-fly{position:fixed;z-index:960;display:grid;place-items:center;border-radius:10px;background:linear-gradient(150deg,var(--accent),color-mix(in srgb,var(--accent) 74%,#000));color:var(--on);font-weight:800;font-size:11px;pointer-events:none;box-shadow:0 8px 18px -10px rgba(0,0,0,.5);will-change:transform,opacity}
 
 .jar{position:relative;width:74px;height:86px}
 .jar.sm{width:46px;height:54px}
 .jar-lid{position:absolute;left:8%;top:0;width:84%;height:12px;border-radius:6px;background:color-mix(in srgb,var(--accent) 55%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 70%,var(--line));box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.jar.sm .jar-lid{height:9px}
 .jar-body{position:absolute;left:2%;top:11px;width:96%;height:calc(100% - 11px);border-radius:9px 9px 20px 20px;overflow:hidden;background:color-mix(in srgb,var(--card) 72%,transparent);border:1.5px solid color-mix(in srgb,var(--accent) 34%,var(--line));box-shadow:inset 0 -6px 12px -8px rgba(0,0,0,.35)}
-.jar-fill{position:absolute;left:0;right:0;bottom:0;height:100%;transform-origin:bottom center;transform:scaleY(.05);background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--accent) 88%,#fff) 0 5px,color-mix(in srgb,var(--accent) 96%,#000) 5px 6px);transition:transform .55s cubic-bezier(.22,.8,.3,1);will-change:transform}
+.jar.sm .jar-body{top:8px;height:calc(100% - 8px);border-radius:7px 7px 15px 15px}
+.jar-fill{position:absolute;left:0;right:0;bottom:0;height:100%;transform-origin:bottom center;transform:scaleY(.05);background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--accent) 88%,#fff) 0 5px,color-mix(in srgb,var(--accent) 96%,#000) 5px 6px);transition:transform .5s cubic-bezier(.22,.8,.3,1);will-change:transform}
 .jar-gloss{position:absolute;left:10%;top:8%;width:16%;height:74%;border-radius:9px;background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,0));opacity:.5;pointer-events:none}
 .jar.bump{animation:jarBump .5s cubic-bezier(.34,1.4,.5,1)}
 @keyframes jarBump{0%{transform:scale(1)}35%{transform:scale(1.06,.94)}70%{transform:scale(.97,1.03)}100%{transform:scale(1)}}
 
+/* pinned jar on Home */
 .sv-w{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:11px;width:100%;text-align:left;margin:12px 0 4px;padding:10px 13px;border-radius:18px;font-weight:400;background:linear-gradient(155deg,color-mix(in srgb,var(--accent) 11%,var(--card)),color-mix(in srgb,var(--card) 92%,transparent));border:1px solid color-mix(in srgb,var(--accent) 20%,var(--line));box-shadow:var(--lift)}
 .sv-w .sv-wt{flex:1;min-width:0}
 #view .sv-w .sv-wt{text-align:left}
 #view .sv-w .sv-wt b{display:block;font-size:14px;line-height:1.3;letter-spacing:-.2px;color:var(--ink);text-align:left;white-space:normal}
 #view .sv-w .sv-wt small{display:block;margin-top:2px;font-size:11.5px;color:var(--muted);text-align:left}
 .sv-w .sv-wp{display:block;height:5px;border-radius:4px;margin-top:7px;background:color-mix(in srgb,var(--line) 85%,transparent);overflow:hidden}
-.sv-w .sv-wp i{display:block;height:100%;border-radius:4px;transform-origin:left center;transform:scaleX(0);background:var(--accent);transition:transform .55s cubic-bezier(.22,.8,.3,1)}
-.sv-head .sv-conf{position:absolute}
+.sv-w .sv-wp i{display:block;height:100%;border-radius:4px;transform-origin:left center;transform:scaleX(0);background:var(--accent);transition:transform .5s cubic-bezier(.22,.8,.3,1)}
+.sv-w .sv-wchev{flex:none;color:var(--muted);font-size:16px;line-height:1}
 
 @media (prefers-reduced-motion:reduce){
-  .sv-fly,.jar.bump,.bh-panel,.sv-badge.pop,.sv-conf,#view .sv-bill.pop,#view .sv-bill.unpop,.sv-spk{animation:none!important}
-  #ssBoot,.jar-fill,.sv-prog i,.sv-w .sv-wp i,.sv-ink{transition:none!important}
+  .sv-fly,.jar.bump,.sv-badge.pop,.sv-conf,.sv-hrow,.sv-count.bump,#view .sv-pin.bump,#view .sv-den-btn .sv-ink::before,.bh-panel{animation:none!important}
+  #ssBoot,.jar-fill,.sv-prog i,.sv-w .sv-wp i,.sv-ink,.sv-count,.sv-sheetcard,.sv-scrim,.sv-dots i,#view .sv-undo,#view .sv-pill,#view .sv-pin,.sv-mode,.sv-create{transition:none!important}
 }
 
 /* keep the buddy header steady across re-renders */
@@ -202,8 +269,9 @@ html.ss-booting #qabk{opacity:0!important;visibility:hidden!important;pointer-ev
 /* ---------- 8. TOUCH + COMPOSITOR HYGIENE ---------- */
 /* Every savings control answers on touchstart, never flashes a tap highlight
    and never lets a long-press select its label. */
-#view .sv-den,.sv-quick button,.sv-foot button,.sv-w,.sv-table,.sv-badge{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#view .sv-den-btn,#view .sv-pill,#view .sv-pin,#view .sv-undo,.sv-quick button,.sv-w,.sv-badge,.sv-create,.sv-mode,.sv-hrow{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .sv-w{contain:paint}
-/* The grid is a long list inside the scrolling view: keep each group's paint
-   work isolated so shading one bill cannot invalidate the whole board. */
-.sv-group{contain:layout style}
+/* Each jar card paints on its own: shading a bill can never invalidate the
+   history list or the Home widget. */
+.sv-pane{contain:layout style}
+.sv-histwrap{contain:content}

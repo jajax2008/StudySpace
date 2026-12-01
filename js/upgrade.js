@@ -102,241 +102,298 @@
     }
 
     /* ================= 4. SAVINGS ================= */
-    /* An ipon challenge chart: choose the bills you actually save with and get
-       a neatly grouped board worth a little more than the goal. Nothing is
-       shuffled, so the chart reads like a real challenge sheet. */
-    var SV_ALL = [10, 20, 50, 100, 500, 1000];
-    var SV_MAXTILES = 260;
+    /* A shelf of saving jars. Each jar shows one button per bill: a tap shades
+       the bill, drops a note in and bumps the x1/x2 counter, while an action log
+       keeps the last deposits so Undo can take one back. A jar either chases a
+       target or has no limit at all. Only transform and opacity animate. */
+    var SV_DENS = [10, 20, 50, 100, 500, 1000];
     var SV_TINT = { 10: '#7fae8b', 20: '#c08a45', 50: '#5f93b5', 100: '#a86f8c', 500: '#8a77b5', 1000: '#b1854a' };
-    var svSaveT = 0;
-    var SVDEN = null;               /* pending bill selection while the form is open */
-    var SVEDIT = false;             /* the setup form was opened for an existing board */
+    var SV_LOGMAX = 80, SV_HIST = 40, SV_JARSMAX = 20;
+    var svSaveT = 0, svSwipeAt = 0, svSwitchAt = 0, svMode = 'goal', svTweenT = 0, svTouch = null;
 
     function svFmt(n) { return '\u20b1' + Math.round(Number(n) || 0).toLocaleString('en-PH') }
     function svTint(d) { return SV_TINT[d] || 'var(--accent)' }
+    function svClampGoal(n) { n = Math.round(Number(n) || 0); return n > 0 ? Math.min(n, 100000000) : 0 }
+
+    function svJar(name, goal, counts, at) {
+      var c = {};
+      SV_DENS.forEach(function (d) { var n = Math.round(Number((counts || {})[d]) || 0); c[d] = n > 0 ? n : 0 });
+      return { id: uid(), name: String(name || 'My savings').slice(0, 28), goal: svClampGoal(goal), counts: c, log: [], at: at || Date.now() };
+    }
 
     /* stored inside S.wallet so it travels with the account like the rest of
-       the money data */
-    function SV() {
+       the money data. The old tiled chart folds into the first jar. */
+    function svStore() {
       if (!S.wallet || typeof S.wallet !== 'object') S.wallet = { tx: [], avail: 0, goals: [] };
-      if (!S.wallet.jar || typeof S.wallet.jar !== 'object') S.wallet.jar = { goal: 0, dens: SV_ALL.slice(), tiles: [] };
-      var j = S.wallet.jar;
-      if (!Array.isArray(j.tiles)) j.tiles = [];
-      if (!Array.isArray(j.dens) || !j.dens.length) {
-        var seen = {};
-        j.tiles.forEach(function (t) { if (t && SV_ALL.indexOf(Number(t.v)) >= 0) seen[t.v] = 1 });
-        j.dens = SV_ALL.filter(function (d) { return seen[d] });
-        if (!j.dens.length) j.dens = SV_ALL.slice();
+      var w = S.wallet, st = w.savings;
+      if (!st || typeof st !== 'object' || !Array.isArray(st.jars)) {
+        var jars = [], old = w.jar && typeof w.jar === 'object' ? w.jar : null;
+        if (old && Array.isArray(old.tiles) && old.tiles.length) {
+          var counts = {};
+          old.tiles.forEach(function (t) {
+            if (!t || !t.on) return;
+            var v = Number(t.v) || 0;
+            if (SV_DENS.indexOf(v) < 0) return;
+            counts[v] = (counts[v] || 0) + 1;
+          });
+          jars.push(svJar('My savings', Number(old.goal) || 0, counts, old.created));
+        }
+        st = w.savings = { v: 3, jars: jars, cur: jars.length ? jars[0].id : '', pin: '' };
+        try { delete w.jar } catch (e) { }
       }
-      j.dens = j.dens.map(Number).filter(function (d) { return SV_ALL.indexOf(d) >= 0 });
-      if (!j.dens.length) j.dens = SV_ALL.slice();
-      if (j.v !== 2) {
-        /* older boards: keep them, but tidy the order and drop junk */
-        j.tiles = j.tiles.filter(function (t) { return t && Number(t.v) > 0 });
-        j.tiles.sort(function (a, b) { return (Number(a.v) || 0) - (Number(b.v) || 0) });
-        j.tiles.forEach(function (t) { t.v = Number(t.v); t.on = !!t.on; if (!t.id) t.id = uid() });
-        j.v = 2;
+      if (!Array.isArray(st.jars)) st.jars = [];
+      st.jars = st.jars.filter(function (j) { return j && typeof j === 'object' && j.id });
+      st.jars.forEach(function (j) {
+        if (typeof j.name !== 'string' || !j.name.trim()) j.name = 'My savings';
+        j.name = j.name.trim().slice(0, 28);
+        j.goal = svClampGoal(j.goal);
+        if (!j.counts || typeof j.counts !== 'object') j.counts = {};
+        Object.keys(j.counts).forEach(function (k) { if (SV_DENS.indexOf(+k) < 0) delete j.counts[k] });
+        SV_DENS.forEach(function (d) { var n = Math.round(Number(j.counts[d]) || 0); j.counts[d] = n > 0 ? n : 0 });
+        if (!Array.isArray(j.log)) j.log = [];
+        j.log = j.log.filter(function (e) { return e && SV_DENS.indexOf(Number(e.d)) >= 0 }).slice(-SV_LOGMAX);
+        if (j.at == null) j.at = Date.now();
+      });
+      if (!st.jars.some(function (j) { return j.id === st.cur })) st.cur = st.jars.length ? st.jars[0].id : '';
+      if (st.pin && !st.jars.some(function (j) { return j.id === st.pin })) st.pin = '';
+      return st;
+    }
+    function svCur(st) {
+      st = st || svStore();
+      return st.jars.filter(function (j) { return j.id === st.cur })[0] || null;
+    }
+    function svPinned(st) {
+      st = st || svStore();
+      if (!st.jars.length) return null;
+      if (st.pin) {
+        var hit = st.jars.filter(function (j) { return j.id === st.pin })[0];
+        if (hit) return hit;
       }
-      return j;
+      return svCur(st) || st.jars[st.jars.length - 1];
     }
-    function svSaved(sv) {
-      return (sv.tiles || []).reduce(function (a, t) { return a + (t && t.on ? Number(t.v) || 0 : 0) }, 0);
+    function svIndex(st, id) {
+      for (var i = 0; i < st.jars.length; i++) if (st.jars[i].id === id) return i;
+      return -1;
     }
-    /* Taps come in bursts; write once the burst settles instead of blocking the
-       tap with a synchronous localStorage write. Flushed on hide so nothing is
-       ever lost if the app is swiped away. */
+    function svTotal(j) {
+      var t = 0;
+      SV_DENS.forEach(function (d) { t += (j.counts[d] || 0) * d });
+      return t;
+    }
+    /* A goal jar fills in proportion. An open jar never caps: its fill creeps
+       towards the brim, so saving more always shows more. */
+    function svFill(total, goal) {
+      if (goal > 0) return total > 0 ? Math.max(0.1, Math.min(1, total / goal)) : 0.04;
+      if (!total) return 0.04;
+      return Math.min(0.96, 0.1 + 0.86 * (1 - Math.exp(-total / 5000)));
+    }
+    function svHint(total, goal) {
+      if (goal > 0) return total >= goal
+        ? 'Goal reached. Every extra peso still counts.'
+        : (total ? svFmt(goal - total) + ' to go. Keep going.' : 'Tap a bill below to make the first deposit.');
+      return total ? 'No limit here. Save as much as you like.' : 'An open jar. Tap any bill to start.';
+    }
     function svSaveSoon() { clearTimeout(svSaveT); svSaveT = setTimeout(function () { svSaveT = 0; save() }, 320) }
     function svFlush() { if (svSaveT) { clearTimeout(svSaveT); svSaveT = 0; save() } }
     window.addEventListener('pagehide', svFlush);
     document.addEventListener('visibilitychange', function () { if (document.hidden) svFlush() });
-    function svRound(n) { n = Math.round((Number(n) || 0) / 10) * 10; return Math.max(10, n) }
 
-    /* Tiles grouped by bill, smallest first, keeping their index so a tap can
-       shade exactly the tile it came from. */
-    function svGroups(sv) {
-      var map = {}, order = [];
-      (sv.tiles || []).forEach(function (t, i) {
-        var v = Number(t.v) || 0;
-        if (!map[v]) { map[v] = []; order.push(v) }
-        map[v].push({ t: t, i: i });
-      });
-      order.sort(function (a, b) { return a - b });
-      return order.map(function (v) { return { d: v, items: map[v] } });
+    function svWhen(at) {
+      var ms = Date.now() - (Number(at) || 0);
+      if (ms < 60000) return 'just now';
+      if (ms < 3600000) return Math.floor(ms / 60000) + 'm ago';
+      try {
+        var d = new Date(at), now = new Date();
+        if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' \u00b7 ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      } catch (e) { return '' }
     }
 
-    /* A generous, organised board. Smaller bills turn up far more often than
-       big ones, and the total lands a little above the goal rather than on it,
-       so there is always room to keep shading past the target. */
-    function svBuild(goal, dens) {
-      dens = (Array.isArray(dens) && dens.length ? dens : SV_ALL).map(Number)
-        .filter(function (d) { return SV_ALL.indexOf(d) >= 0 });
-      if (!dens.length) dens = SV_ALL.slice();
-      dens = dens.slice().sort(function (a, b) { return a - b });
-      var target = Math.max(goal * 1.3, goal + 200);
-      var w = dens.map(function (d) { return 1 / Math.sqrt(d) });
-      var k = 1, pass, total;
-      for (pass = 0; pass < 40; pass++) {
-        total = 0;
-        dens.forEach(function (d, i) { total += Math.max(1, Math.round(k * w[i])) * d });
-        if (!total) break;
-        if (Math.abs(total - target) <= target * 0.02) break;
-        k *= target / total;
-      }
-      var counts = dens.map(function (d, i) { return Math.max(1, Math.min(60, Math.round(k * w[i]))) });
-      var tiles = counts.reduce(function (a, c) { return a + c }, 0);
-      var sum = counts.reduce(function (a, c, i) { return a + c * dens[i] }, 0);
-      var guard = 0;
-      while (tiles > SV_MAXTILES && guard++ < 400) {
-        var big = 0;
-        counts.forEach(function (c, i) { if (c > counts[big]) big = i });
-        if (counts[big] <= 1) break;
-        counts[big]--; tiles--; sum -= dens[big];
-      }
-      guard = 0;
-      while (sum < goal && guard++ < 4000) {
-        counts[dens.length - 1]++; tiles++; sum += dens[dens.length - 1];
-      }
-      guard = 0;
-      while (tiles < 6 && guard++ < 24) { counts[0]++; tiles++; sum += dens[0] }
-      var out = [];
-      dens.forEach(function (d, i) {
-        for (var n = 0; n < counts[i]; n++) out.push({ id: uid(), v: d, on: false });
-      });
-      return out;
-    }
-
-    function jarHTML(pct, small) {
-      /* A jar that shows nothing looks broken, so even 1% shows a first bill. */
-      var f = (pct || 0) > 0 ? Math.max(0.1, Math.min(1, pct / 100)) : 0.03;
+    function jarHTML(frac, small) {
+      var f = Math.max(0.03, Math.min(1, Number(frac) || 0));
       return '<div class="jar' + (small ? ' sm' : '') + '" id="svJar" aria-hidden="true">' +
         '<div class="jar-lid"></div><div class="jar-body">' +
         '<i class="jar-fill" id="svJarFill" style="transform:scaleY(' + f.toFixed(3) + ')"></i>' +
         '<i class="jar-gloss"></i></div></div>';
     }
 
-    function svSetupView() {
-      var sv = SV(), pre = [1000, 5000, 10000, 30000];
-      var sel = (SVDEN && SVDEN.length) ? SVDEN : sv.dens;
-      return '<button class="ghost" data-t="life">\u2039 Money &amp; Life</button>' +
-        '<h1 style="margin-top:14px">Savings</h1><p class="sub">Pick a goal and the bills you really save with. The chart is yours to shade as you go.</p>' +
-        '<div class="card sv-setup">' +
-          '<label>How much are you saving for?<input id="svGoal" type="number" inputmode="numeric" min="1" step="10" placeholder="e.g. 10000" value="' + (sv.goal || '') + '"></label>' +
-          '<div class="sv-quick">' + pre.map(function (p) {
-            return '<button type="button" data-svpre="' + p + '">' + svFmt(p) + '</button>';
-          }).join('') + '</div>' +
-          '<div class="sv-lab">Bills on your chart</div>' +
-          '<div class="sv-dens" id="svDens">' + SV_ALL.map(function (d) {
-            var on = sel.indexOf(d) >= 0;
-            return '<button type="button" class="sv-den' + (on ? ' on' : '') + '" data-svden="' + d + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + svFmt(d) + '</button>';
-          }).join('') + '</div>' +
-          '<p class="sv-tip">Your chart adds a little extra on top of the goal, so you can stop as soon as your saved total reaches it.</p>' +
-          '<button id="svGo" style="width:100%;margin-top:12px">Create my chart</button>' +
+    /* ---------- shelf: pills, dots, buttery switching ---------- */
+    function svShelf(st) {
+      var many = st.jars.length > 1;
+      return '<div class="sv-shelf">' +
+        '<div class="sv-pills" id="svPills">' +
+          st.jars.map(function (j) {
+            return '<button class="sv-pill' + (j.id === st.cur ? ' on' : '') + '" data-svjar="' + j.id + '"' +
+              (j.id === st.cur ? ' aria-current="true"' : '') + '>' + esc(j.name) + '</button>';
+          }).join('') +
+          '<button class="sv-pill sv-pilladd" data-svnewsheet="1"><b aria-hidden="true">\uff0b</b>New saving</button>' +
         '</div>' +
-        (sv.goal && sv.tiles.length ? '<button class="ghost" data-svback="1" style="width:100%;margin-top:12px">Back to my chart</button>' : '') +
-        '<p class="sub" style="margin-top:12px">Saved on this device, and with your account when you are signed in.</p>';
+        (many ? '<div class="sv-dots" id="svDots" aria-hidden="true">' + st.jars.map(function (j) {
+          return '<i' + (j.id === st.cur ? ' class="on"' : '') + '></i>';
+        }).join('') + '</div>' : '') +
+      '</div>';
     }
 
-    function svBill(t, i) {
-      return '<button class="sv-bill' + (t.on ? ' on' : '') + '" data-svtap="' + i + '" data-den="' + t.v + '" aria-pressed="' + (t.on ? 'true' : 'false') + '">' +
-        '<i class="sv-ink" aria-hidden="true"></i>' +
-        '<span class="sv-amt">' + svFmt(t.v) + '</span>' +
-        '<small>' + (t.on ? 'saved' : 'tap') + '</small>' +
-        '<i class="sv-chk" aria-hidden="true">\u2713</i></button>';
+    function svHistRow(e, fresh) {
+      return '<div class="sv-hrow' + (fresh ? ' new' : '') + '">' +
+        '<i class="sv-hdot" style="background:' + svTint(e.d) + '"></i>' +
+        '<span class="sv-hamt"><b aria-hidden="true">+</b> Put ' + svFmt(e.d) + '</span>' +
+        '<small class="sv-htime">' + esc(svWhen(e.at)) + '</small></div>';
+    }
+    function svHistRows(j) {
+      var list = j.log.slice(-SV_HIST).reverse();
+      if (!list.length) return '<div class="sv-hempty" id="svHEmpty">No deposits yet. Tap a bill above to start.</div>';
+      return list.map(function (e) { return svHistRow(e, false) }).join('');
+    }
+
+    function svPane(j, st) {
+      var goal = j.goal, total = svTotal(j), done = goal > 0 && total >= goal;
+      var pct = goal ? Math.round(total / goal * 100) : 0;
+      var pinned = st.pin ? st.pin === j.id : false;
+      var goalDone = done ? '' : ' hidden';
+      return '<div class="sv-pane" id="svPane">' +
+        '<div class="sv-jhead">' +
+          '<div class="sv-jt"><b>' + esc(j.name) + '</b><small>' + (goal ? 'Goal \u00b7 ' + svFmt(goal) : 'No goal \u00b7 no limit') + '</small></div>' +
+          '<button class="sv-pin' + (pinned ? ' on' : '') + '" data-svpin="' + j.id + '" aria-pressed="' + (pinned ? 'true' : 'false') + '" title="Show this jar on Home">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.4 4h5.2l-.5 5.7 2.8 3.1H7.1l2.8-3.1zM12 12.8V20"/></svg>' +
+            '<span>' + (pinned ? 'On Home' : 'Show on Home') + '</span></button>' +
+        '</div>' +
+        '<div class="sv-hero' + (done ? ' done' : '') + '" id="svHero">' +
+          '<div class="sv-hero-t">' +
+            '<span class="sv-cap">' + (goal ? 'Saved so far' : 'Total saved') + '</span>' +
+            '<div class="sv-num" id="svSaved">' + svFmt(total) + '</div>' +
+            '<div class="sv-of" id="svOf">' + (goal
+              ? 'of <b>' + svFmt(goal) + '</b> \u00b7 <span id="svPct">' + pct + '%</span>'
+              : '<span id="svPct">' + (total ? 'Growing nicely' : 'Every peso counts') + '</span>') + '</div>' +
+          '</div>' +
+          '<div class="sv-jarwrap">' + jarHTML(svFill(total, goal)) + '</div>' +
+        '</div>' +
+        (goal ? '<div class="sv-prog"><i id="svBarFill" style="transform:scaleX(' + Math.min(1, total / goal).toFixed(3) + ')"></i></div>' : '') +
+        '<p class="sv-hint" id="svHint">' + esc(svHint(total, goal)) + '</p>' +
+        '<div class="sv-badge" id="svDone" role="status"' + goalDone + '><span aria-hidden="true">\u2728</span>' +
+          '<span><b>Goal reached!</b><small>Keep going if you like \u2014 every extra peso still counts.</small></span></div>' +
+        '<div class="sv-dens" id="svDens">' + SV_DENS.map(function (d) {
+          var n = j.counts[d] || 0;
+          return '<button class="sv-den-btn' + (n ? ' on' : '') + '" data-svtap="' + d + '" data-den="' + d + '" aria-pressed="' + (n ? 'true' : 'false') + '" aria-label="Put ' + svFmt(d) + ' in ' + esc(j.name) + '">' +
+            '<i class="sv-ink" aria-hidden="true"></i>' +
+            '<span class="sv-damt">' + svFmt(d) + '</span>' +
+            '<small>tap to put</small>' +
+            '<span class="sv-count' + (n ? ' on' : '') + '" id="svBadge-' + d + '">x' + n + '</span>' +
+          '</button>';
+        }).join('') + '</div>' +
+        '<div class="sv-histwrap">' +
+          '<div class="sv-histh"><b>Recent activity</b><small id="svHcount">' + j.log.length + (j.log.length === 1 ? ' action' : ' actions') + '</small></div>' +
+          '<div class="sv-hist" id="svHist">' + svHistRows(j) + '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function svEmptyView() {
+      return '<button class="ghost" data-t="life">\u2039 Money &amp; Life</button>' +
+        '<div class="sv-empty">' +
+          '<div class="sv-empty-jar">' + jarHTML(0.05) + '</div>' +
+          '<h1>Savings</h1>' +
+          '<p class="sub">One jar for everything you are putting away. Name it, pick a target or leave it open, then tap a bill to start.</p>' +
+          '<button class="sv-create" data-svnewsheet="1">New saving</button>' +
+          '<p class="sv-quicktip">Saved on this device, and with your account when you are signed in.</p>' +
+        '</div>';
     }
 
     function savingsView() {
-      var sv = SV(), goal = sv.goal || 0;
-      if (SVEDIT) return svSetupView();
-      if (!goal || !sv.tiles.length) return svSetupView();
-      var saved = svSaved(sv), pct = goal ? Math.round(saved / goal * 100) : 0;
-      var done = saved >= goal;
-      var groups = svGroups(sv);
-      var rows = groups.map(function (g) {
-        var n = 0;
-        g.items.forEach(function (it) { if (sv.tiles[it.i] && sv.tiles[it.i].on) n++ });
-        return '<tr id="svRow-' + g.d + '"><td><i class="sv-dot" style="background:' + svTint(g.d) + '"></i>' + svFmt(g.d) + '</td>' +
-          '<td class="sv-c">' + n + '</td><td class="sv-s">' + svFmt(n * g.d) + '</td></tr>';
-      }).join('');
-      return '<button class="ghost" data-t="life">\u2039 Money &amp; Life</button>' +
-        '<h1 style="margin-top:14px">Savings</h1><p class="sub">Tap the bills you have put away. Tap one again to take it back out.</p>' +
-        '<div class="sv-head' + (done ? ' done' : '') + '">' +
-          '<div><div class="sv-cap">Saved so far</div>' +
-            '<div class="sv-num" id="svSaved">' + svFmt(saved) + '</div>' +
-            '<div class="sv-of">of <b id="svGoalTxt">' + svFmt(goal) + '</b> \u00b7 <span id="svPct">' + pct + '%</span></div>' +
-          '</div><div class="sv-jarwrap">' + jarHTML(pct) + '</div>' +
+      var st = svStore();
+      if (!st.jars.length) return svEmptyView();
+      var j = svCur(st);
+      if (!j) { st.cur = st.jars[0].id; j = st.jars[0] }
+      return '<div class="sv-top">' +
+          '<button class="ghost" data-t="life">\u2039 Money &amp; Life</button>' +
+          '<button class="sv-undo" id="svUndo" data-svundo="1"' + (j.log.length ? '' : ' disabled') + '>' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8H5V4M5.6 8.4A7.5 7.5 0 1 1 5 14.4"/></svg>Undo</button>' +
         '</div>' +
-        '<div class="sv-badge" id="svBadge" role="status"' + (done ? '' : ' hidden') + '><span class="sv-badge-i" aria-hidden="true">\u2728</span>' +
-          '<span><b>Goal reached!</b><small>Keep shading if you like. Every extra bill still counts.</small></span></div>' +
-        '<div class="sv-prog"><i id="svBarFill" style="transform:scaleX(' + Math.min(1, pct / 100).toFixed(3) + ')"></i></div>' +
-        '<p class="sv-hint" id="svHint">' + (done ? 'Past your goal. Beautiful work.' : (saved ? 'Keep going \u2014 ' + svFmt(goal - saved) + ' to go.' : 'Every bill here is one small choice. Start anywhere.')) + '</p>' +
-        groups.map(function (g) {
-          return '<section class="sv-group"><div class="sv-gh"><b>' + svFmt(g.d) + '</b><span>' + g.items.length + ' bills \u00b7 ' + svFmt(g.items.length * g.d) + '</span></div>' +
-            '<div class="sv-grid">' + g.items.map(function (it) { return svBill(it.t, it.i) }).join('') + '</div></section>';
-        }).join('') +
-        '<div class="sv-tablewrap"><table class="sv-table"><thead><tr><th>Bill</th><th>Shaded</th><th>Subtotal</th></tr></thead><tbody>' + rows + '</tbody>' +
-        '<tfoot><tr><td>Total saved</td><td class="sv-tc">' + (function () {
-          var n = 0; groups.forEach(function (g) { g.items.forEach(function (it) { if (sv.tiles[it.i] && sv.tiles[it.i].on) n++ }) }); return n;
-        })() + '</td><td class="sv-ts">' + svFmt(saved) + ' <small>/ ' + svFmt(goal) + '</small></td></tr></tfoot></table></div>' +
-        '<div class="sv-foot"><button class="ghost" data-svedit="1">Edit bills</button><button class="ghost" data-svreset="1">Reset board</button><button class="ghost" data-svnew="1">New goal</button></div>';
+        '<h1 style="margin-top:14px">Savings</h1>' +
+        '<p class="sub">Tap a bill to put it in the jar. Swipe the card to move between jars.</p>' +
+        svShelf(st) +
+        '<div class="sv-stage" id="svStage">' + svPane(j, st) + '</div>';
     }
 
-    function svPaint() {
-      var sv = SV(), goal = sv.goal || 0, saved = svSaved(sv);
-      var pct = goal ? Math.round(saved / goal * 100) : 0;
-      var f = Math.max(saved > 0 ? 0.08 : 0.03, Math.min(1, pct / 100));
-      var set = function (id, val) { var el = $id(id); if (el) el.textContent = val };
-      set('svSaved', svFmt(saved));
-      set('svGoalTxt', svFmt(goal));
-      set('svPct', pct + '%');
-      set('svHint', saved >= goal ? 'Past your goal. Beautiful work.' :
-        (saved ? 'Keep going \u2014 ' + svFmt(goal - saved) + ' to go.' : 'Every bill here is one small choice. Start anywhere.'));
-      var bar = $id('svBarFill'); if (bar) bar.style.transform = 'scaleX(' + Math.min(1, pct / 100).toFixed(3) + ')';
-      var fill = $id('svJarFill'); if (fill) fill.style.transform = 'scaleY(' + f.toFixed(3) + ')';
-      var count = 0;
-      svGroups(sv).forEach(function (g) {
-        var row = $id('svRow-' + g.d); if (!row) return;
-        var n = 0;
-        g.items.forEach(function (it) { if (sv.tiles[it.i] && sv.tiles[it.i].on) { n++; count++ } });
-        var c = row.querySelector('.sv-c'), sub = row.querySelector('.sv-s');
-        if (c) c.textContent = n;
-        if (sub) sub.textContent = svFmt(n * g.d);
-      });
-      var tc = document.querySelector('.sv-table .sv-tc');
-      if (tc) tc.textContent = count;
-      var ts = document.querySelector('.sv-table .sv-ts');
-      if (ts) ts.innerHTML = svFmt(saved) + ' <small>/ ' + svFmt(goal) + '</small>';
-      var done = goal > 0 && saved >= goal;
-      var head = document.querySelector('.sv-head');
-      if (head) head.classList.toggle('done', done);
-      var badge = $id('svBadge');
-      if (badge) {
-        if (done) {
-          if (badge.hidden) {
-            badge.hidden = false;
-            badge.classList.remove('pop'); void badge.offsetWidth; badge.classList.add('pop');
-            svCelebrate();
-          }
-        } else badge.hidden = true;
+    /* ---------- painting ---------- */
+    function svTween(el, from, to) {
+      if (!el) return;
+      cancelAnimationFrame(svTweenT);
+      if (REDUCE) { el.textContent = svFmt(to); return }
+      var t0 = performance.now(), dur = 220;
+      var step = function (now) {
+        var k = Math.min(1, (now - t0) / dur);
+        var e = 1 - Math.pow(1 - k, 3);
+        el.textContent = svFmt(from + (to - from) * e);
+        if (k < 1) svTweenT = requestAnimationFrame(step);
+      };
+      svTweenT = requestAnimationFrame(step);
+    }
+
+    function svPaint(j, animate) {
+      if (!j) return;
+      var goal = j.goal, total = svTotal(j), done = goal > 0 && total >= goal;
+      var savedEl = $id('svSaved');
+      if (savedEl) {
+        if (animate) {
+          var from = Number(String(savedEl.textContent).replace(/[^\d]/g, '')) || 0;
+          svTween(savedEl, from, total);
+        } else savedEl.textContent = svFmt(total);
+      }
+      var of = $id('svOf');
+      if (of) {
+        if (goal) of.innerHTML = 'of <b>' + svFmt(goal) + '</b> \u00b7 <span id="svPct">' + Math.round(total / goal * 100) + '%</span>';
+        else of.innerHTML = '<span id="svPct">' + (total ? 'Growing nicely' : 'Every peso counts') + '</span>';
+      }
+      var fill = $id('svJarFill');
+      if (fill) fill.style.transform = 'scaleY(' + svFill(total, goal).toFixed(3) + ')';
+      var bar = $id('svBarFill');
+      if (bar) bar.style.transform = 'scaleX(' + (goal ? Math.min(1, total / goal) : 0).toFixed(3) + ')';
+      var hint = $id('svHint');
+      if (hint) hint.textContent = svHint(total, goal);
+      var hero = $id('svHero');
+      if (hero) hero.classList.toggle('done', done);
+      var badge = $id('svDone');
+      if (badge) badge.hidden = !done;
+      var box = $id('svDens');
+      if (box) {
+        Array.prototype.forEach.call(box.querySelectorAll('.sv-den-btn'), function (b) {
+          var d = +b.dataset.den, n = j.counts[d] || 0;
+          b.classList.toggle('on', n > 0);
+          b.setAttribute('aria-pressed', n > 0 ? 'true' : 'false');
+          var badgeN = b.querySelector('.sv-count');
+          if (badgeN) { badgeN.textContent = 'x' + n; badgeN.classList.toggle('on', n > 0) }
+        });
+      }
+      var undo = $id('svUndo');
+      if (undo) undo.disabled = !j.log.length;
+    }
+
+    function svHistState(j) {
+      var count = $id('svHcount');
+      if (count) count.textContent = j.log.length + (j.log.length === 1 ? ' action' : ' actions');
+      var box = $id('svHist');
+      if (!box) return;
+      if (!j.log.length) box.innerHTML = '<div class="sv-hempty" id="svHEmpty">No deposits yet. Tap a bill above to start.</div>';
+      else {
+        var empty = $id('svHEmpty');
+        if (empty && empty.parentNode) empty.parentNode.removeChild(empty);
       }
     }
 
-    function svCelebrate() {
-      if (REDUCE) return;
-      var head = document.querySelector('.sv-head'); if (!head) return;
-      for (var i = 0; i < 9; i++) {
-        (function (i) {
-          var s = document.createElement('i');
-          s.className = 'sv-conf';
-          s.style.left = (8 + Math.random() * 84).toFixed(1) + '%';
-          s.style.animationDelay = (i * 45) + 'ms';
-          s.style.setProperty('--cr', (Math.random() * 220 - 110).toFixed(0) + 'deg');
-          s.style.setProperty('--cy', (-16 - Math.random() * 46).toFixed(0) + 'px');
-          s.addEventListener('animationend', function () { if (s.parentNode) s.parentNode.removeChild(s) });
-          head.appendChild(s);
-        })(i);
-      }
+    function svHistAdd(j, e) {
+      var box = $id('svHist');
+      if (!box) return;
+      var empty = $id('svHEmpty');
+      if (empty && empty.parentNode) empty.parentNode.removeChild(empty);
+      box.insertAdjacentHTML('afterbegin', svHistRow(e, true));
+      var rows = box.querySelectorAll('.sv-hrow');
+      for (var i = SV_HIST; i < rows.length; i++) if (rows[i].parentNode) rows[i].parentNode.removeChild(rows[i]);
+      var count = $id('svHcount');
+      if (count) count.textContent = j.log.length + (j.log.length === 1 ? ' action' : ' actions');
     }
 
+    /* ---------- motion accents ---------- */
     function svBumpJar() {
       var jar = $id('svJar'); if (!jar || REDUCE) return;
       jar.classList.remove('bump');
@@ -345,111 +402,286 @@
       setTimeout(function () { jar.classList.remove('bump') }, 520);
     }
 
-    /* A bill leaves the tile and drops into the jar: one compositor-only
+    /* The bill leaves the button and drops into the jar: one compositor-only
        animation, then the node is removed so the DOM never grows. */
-    function svDrop(tileEl, val) {
-      if (REDUCE || !tileEl || !tileEl.animate) return;
+    function svDrop(el, val) {
+      if (REDUCE || !el || !el.animate) return;
       var jar = $id('svJar'); if (!jar) return;
-      var a = tileEl.getBoundingClientRect(), b = jar.getBoundingClientRect();
+      var a = el.getBoundingClientRect(), b = jar.getBoundingClientRect();
       if (!a.width || !b.width) return;
       var fly = document.createElement('div');
       fly.className = 'sv-fly';
       fly.textContent = svFmt(val);
-      var w = Math.min(84, Math.max(44, a.width)), h = Math.min(34, a.height);
-      fly.style.cssText = 'left:' + (a.left + a.width / 2 - w / 2) + 'px;top:' + (a.top + a.height / 2 - h / 2) +
-        'px;width:' + w + 'px;height:' + h + 'px';
+      var w = Math.min(78, Math.max(46, a.width * 0.62)), h = 28;
+      fly.style.cssText = 'left:' + (a.left + a.width / 2 - w / 2) + 'px;top:' + (a.top + a.height / 2 - h / 2) + 'px;width:' + w + 'px;height:' + h + 'px';
       document.body.appendChild(fly);
       var dx = (b.left + b.width / 2) - (a.left + a.width / 2);
-      var dy = (b.top + b.height * 0.42) - (a.top + a.height / 2);
+      var dy = (b.top + b.height * 0.44) - (a.top + a.height / 2);
       var anim = fly.animate([
         { transform: 'translate3d(0,0,0) scale(1) rotate(0deg)', opacity: 1 },
-        { transform: 'translate3d(' + (dx * 0.45) + 'px,' + (dy * 0.3 - 46) + 'px,0) scale(.92) rotate(-9deg)', opacity: 1, offset: 0.5 },
-        { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(.52) rotate(14deg)', opacity: 0 }
-      ], { duration: 620, easing: 'cubic-bezier(.32,.72,.3,1)' });
-      /* remove the flying bill the moment its transition ends, not on a timer */
+        { transform: 'translate3d(' + (dx * 0.42) + 'px,' + (dy * 0.28 - 42) + 'px,0) scale(.94) rotate(-8deg)', opacity: 1, offset: 0.48 },
+        { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(.5) rotate(12deg)', opacity: 0 }
+      ], { duration: 600, easing: 'cubic-bezier(.32,.72,.3,1)' });
       anim.onfinish = function () {
         if (fly.parentNode) fly.parentNode.removeChild(fly);
         svBumpJar();
       };
     }
 
-    function svPop(el, on) {
-      if (REDUCE || !el) return;
-      el.classList.remove('pop', 'unpop');
-      void el.offsetWidth;
-      el.classList.add(on ? 'pop' : 'unpop');
-      setTimeout(function () { el.classList.remove('pop', 'unpop') }, 470);
-    }
-
-    function svSpark(el) {
-      if (REDUCE || !el) return;
-      for (var i = 0; i < 4; i++) {
+    function svCelebrate() {
+      if (REDUCE) return;
+      var hero = $id('svHero'); if (!hero) return;
+      for (var i = 0; i < 9; i++) {
         (function (i) {
           var s = document.createElement('i');
-          s.className = 'sv-spk';
-          var a = (i / 4) * Math.PI * 2 + Math.random();
-          s.style.setProperty('--sx', (Math.cos(a) * (14 + Math.random() * 12)).toFixed(1) + 'px');
-          s.style.setProperty('--sy', (Math.sin(a) * (12 + Math.random() * 10) - 6).toFixed(1) + 'px');
+          s.className = 'sv-conf';
+          s.style.left = (10 + Math.random() * 80).toFixed(1) + '%';
+          s.style.animationDelay = (i * 42) + 'ms';
+          s.style.setProperty('--cr', (Math.random() * 220 - 110).toFixed(0) + 'deg');
+          s.style.setProperty('--cy', (-16 - Math.random() * 46).toFixed(0) + 'px');
           s.addEventListener('animationend', function () { if (s.parentNode) s.parentNode.removeChild(s) });
-          el.appendChild(s);
+          hero.appendChild(s);
         })(i);
       }
     }
 
-    function svTap(idx, el) {
-      var sv = SV(), t = sv.tiles[idx];
-      if (!t) return;
-      t.on = !t.on;
+    /* ---------- actions ---------- */
+    function svDeposit(d, el) {
+      var st = svStore(), j = svCur(st);
+      if (!j || SV_DENS.indexOf(d) < 0) return;
+      var before = svTotal(j);
+      j.counts[d] = (j.counts[d] || 0) + 1;
+      j.log.push({ id: uid(), d: d, at: Date.now() });
+      if (j.log.length > SV_LOGMAX) j.log.splice(0, j.log.length - SV_LOGMAX);
+      var after = svTotal(j);
       if (el) {
-        el.classList.toggle('on', t.on);
-        el.setAttribute('aria-pressed', t.on ? 'true' : 'false');
-        var sub = el.querySelector('small');
-        if (sub) sub.textContent = t.on ? 'saved' : 'tap';
-        svPop(el, t.on);
+        el.classList.add('on');
+        el.setAttribute('aria-pressed', 'true');
+        el.classList.remove('sweep');
+        void el.offsetWidth;
+        el.classList.add('sweep');
+        var badge = el.querySelector('.sv-count');
+        if (badge) {
+          badge.classList.remove('bump');
+          void badge.offsetWidth;
+          badge.classList.add('bump');
+        }
+        svDrop(el, d);
       }
-      if (t.on) { svDrop(el, t.v); svSpark(el) }
-      svPaint();
+      svPaint(j, true);
+      svHistAdd(j, j.log[j.log.length - 1]);
+      if (j.goal > 0 && before < j.goal && after >= j.goal) {
+        var badgeEl = $id('svDone');
+        if (badgeEl) { badgeEl.hidden = false; badgeEl.classList.remove('pop'); void badgeEl.offsetWidth; badgeEl.classList.add('pop') }
+        svCelebrate();
+      }
       svSaveSoon();
     }
 
-    function svCreate(goal, dens) {
-      goal = svRound(goal);
-      var sv = SV();
-      sv.goal = goal;
-      sv.dens = (Array.isArray(dens) && dens.length ? dens : SV_ALL).map(Number)
-        .filter(function (d) { return SV_ALL.indexOf(d) >= 0 }).sort(function (a, b) { return a - b });
-      if (!sv.dens.length) sv.dens = SV_ALL.slice();
-      sv.tiles = svBuild(goal, sv.dens);
-      sv.v = 2;
-      sv.created = Date.now();
-      SVDEN = null;
-      SVEDIT = false;
-      save();
-      render();
-      var v = $id('view'); if (v) v.scrollTop = 0;
-      var total = sv.tiles.reduce(function (a, t) { return a + t.v }, 0);
-      banner('Chart ready: ' + sv.tiles.length + ' bills worth ' + svFmt(total) + ' for a ' + svFmt(goal) + ' goal.');
+    function svUndo() {
+      var st = svStore(), j = svCur(st);
+      if (!j || !j.log.length) return;
+      var e = j.log.pop();
+      j.counts[e.d] = Math.max(0, (j.counts[e.d] || 0) - 1);
+      var row = document.querySelector('#svHist .sv-hrow');
+      if (row) {
+        if (REDUCE) { if (row.parentNode) row.parentNode.removeChild(row) }
+        else {
+          row.classList.add('out');
+          setTimeout(function () { if (row.parentNode) row.parentNode.removeChild(row) }, 200);
+        }
+      }
+      svPaint(j, true);
+      svHistState(j);
+      svSaveSoon();
     }
 
-    function svWidgetHTML() {
-      var sv = SV(), goal = sv.goal || 0;
-      if (!goal || !sv.tiles.length) {
-        return '<button class="sv-w" data-svopen="1"><span class="sv-jarwrap">' + jarHTML(0, true) + '</span>' +
-          '<span class="sv-wt"><b>Savings jar</b><small>Set a goal and start filling it</small></span>' +
-          '<span aria-hidden="true" style="color:var(--muted)">\u203a</span></button>';
+    function svSwitch(id, dir) {
+      var st = svStore();
+      if (!st.jars.some(function (j) { return j.id === id })) return;
+      if (st.cur === id) { svShelfPaint(st); return }
+      var now = Date.now();
+      if (now - svSwitchAt < 130) return;
+      svSwitchAt = now;
+      var prev = svIndex(st, st.cur);
+      st.cur = id;
+      save();
+      var j = svCur(st), stage = $id('svStage'), pane = $id('svPane');
+      var sgn = dir || (svIndex(st, id) > prev ? 1 : -1);
+      svShelfPaint(st);
+      if (!stage || !pane) { render(); return }
+      var undoEl = $id('svUndo'); if (undoEl) undoEl.disabled = !j.log.length;
+      if (REDUCE || !pane.animate) {
+        stage.innerHTML = svPane(j, st);
+        svShelfPaint(st);
+        return;
       }
-      var saved = svSaved(sv), pct = Math.min(100, Math.round(saved / goal * 100));
-      return '<button class="sv-w" data-svopen="1"><span class="sv-jarwrap">' + jarHTML(pct, true) + '</span>' +
-        '<span class="sv-wt"><b>Savings \u00b7 ' + svFmt(saved) + ' / ' + svFmt(goal) + '</b>' +
-        '<small>' + (saved >= goal ? 'Goal reached' : pct === 0 ? 'Not started yet' : pct + '% of the way there') + '</small>' +
-        '<span class="sv-wp"><i style="transform:scaleX(' + (Math.min(100, pct) / 100).toFixed(3) + ')"></i></span></span>' +
-        '<span aria-hidden="true" style="color:var(--muted)">\u203a</span></button>';
+      var out = pane.animate([
+        { transform: 'translate3d(0,0,0)', opacity: 1 },
+        { transform: 'translate3d(' + (-26 * sgn) + 'px,0,0)', opacity: 0 }
+      ], { duration: 140, easing: 'cubic-bezier(.4,0,.7,.2)', fill: 'forwards' });
+      out.onfinish = function () {
+        stage.innerHTML = svPane(j, st);
+        var fresh = $id('svPane');
+        if (fresh && fresh.animate) fresh.animate([
+          { transform: 'translate3d(' + (30 * sgn) + 'px,0,0)', opacity: .2 },
+          { transform: 'translate3d(0,0,0)', opacity: 1 }
+        ], { duration: 270, easing: 'cubic-bezier(.22,.9,.3,1)', fill: 'backwards' });
+      };
+    }
+
+    function svShelfPaint(st) {
+      st = st || svStore();
+      var pills = $id('svPills');
+      if (pills) {
+        Array.prototype.forEach.call(pills.querySelectorAll('.sv-pill[data-svjar]'), function (p) {
+          var on = p.dataset.svjar === st.cur;
+          p.classList.toggle('on', on);
+          if (on) p.setAttribute('aria-current', 'true'); else p.removeAttribute('aria-current');
+        });
+        var act = pills.querySelector('.sv-pill[data-svjar].on');
+        if (act) {
+          var target = act.offsetLeft - 14;
+          if (Math.abs(pills.scrollLeft - target) > 4) {
+            if (pills.scrollTo) pills.scrollTo({ left: target, behavior: REDUCE ? 'auto' : 'smooth' });
+            else pills.scrollLeft = target;
+          }
+        }
+      }
+      var dots = $id('svDots');
+      if (dots) {
+        Array.prototype.forEach.call(dots.children, function (d, i) {
+          d.classList.toggle('on', st.jars[i] && st.jars[i].id === st.cur);
+        });
+      }
+    }
+
+    function svPin(id) {
+      var st = svStore();
+      var j = st.jars.filter(function (x) { return x.id === id })[0];
+      if (!j) return;
+      st.pin = st.pin === id ? '' : id;
+      save();
+      var btn = document.querySelector('[data-svpin="' + id + '"]');
+      if (btn) {
+        var on = st.pin === id;
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        var label = btn.querySelector('span');
+        if (label) label.textContent = on ? 'On Home' : 'Show on Home';
+        btn.classList.remove('bump'); void btn.offsetWidth; btn.classList.add('bump');
+      }
+      banner(st.pin ? '\u201c' + j.name + '\u201d now shows on Home.' : 'Home goes back to your open jar.');
+    }
+
+    /* ---------- new saving sheet ---------- */
+    function svSheetOpen() {
+      if ($id('svSheet')) return;
+      svMode = 'goal';
+      var wrap = document.createElement('div');
+      wrap.className = 'sv-sheet';
+      wrap.id = 'svSheet';
+      wrap.innerHTML =
+        '<div class="sv-scrim" data-svclose="1"></div>' +
+        '<div class="sv-sheetcard" role="dialog" aria-modal="true" aria-label="New saving">' +
+          '<div class="sv-grab" aria-hidden="true"></div>' +
+          '<div class="sv-shh"><b>New saving</b><button class="sv-shx" data-svclose="1" aria-label="Close">\u00d7</button></div>' +
+          '<label class="sv-shl">Jar name<input id="svName" maxlength="28" placeholder="New Phone" autocomplete="off" enterkeyhint="done"></label>' +
+          '<div class="sv-modes" role="group" aria-label="Saving mode">' +
+            '<button class="sv-mode on" data-svmode="goal" aria-pressed="true">Target goal</button>' +
+            '<button class="sv-mode" data-svmode="open" aria-pressed="false">No goal</button>' +
+          '</div>' +
+          '<div class="sv-goalwrap" id="svGoalWrap">' +
+            '<label class="sv-shl">Target amount<input id="svGoal" type="number" inputmode="numeric" min="1" step="10" placeholder="10000"></label>' +
+            '<div class="sv-quick">' + [1000, 5000, 10000, 30000].map(function (p) {
+              return '<button type="button" data-svpre="' + p + '">' + svFmt(p) + '</button>';
+            }).join('') + '</div>' +
+          '</div>' +
+          '<p class="sv-shtip" id="svShTip">Set the amount you are saving for. The jar cheers when you reach it.</p>' +
+          '<button class="sv-create" id="svCreate">Create jar</button>' +
+        '</div>';
+      document.body.appendChild(wrap);
+      requestAnimationFrame(function () { wrap.classList.add('in') });
+      setTimeout(function () { var n = $id('svName'); if (n) { try { n.focus() } catch (e) { } } }, 280);
+    }
+
+    function svSheetClose() {
+      var wrap = $id('svSheet');
+      if (!wrap) return;
+      wrap.classList.remove('in');
+      setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap) }, 250);
+    }
+
+    function svSetMode(mode) {
+      svMode = mode === 'open' ? 'open' : 'goal';
+      var wrap = $id('svSheet');
+      if (!wrap) return;
+      Array.prototype.forEach.call(wrap.querySelectorAll('.sv-mode'), function (b) {
+        var on = b.dataset.svmode === svMode;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      var g = $id('svGoalWrap');
+      if (g) g.hidden = svMode !== 'goal';
+      var tip = $id('svShTip');
+      if (tip) tip.textContent = svMode === 'goal'
+        ? 'Set the amount you are saving for. The jar cheers when you reach it.'
+        : 'No target and no limit. Save whatever you can, whenever you can.';
+    }
+
+    function svCreate() {
+      var st = svStore();
+      if (st.jars.length >= SV_JARSMAX) { banner('That is a full shelf. ' + SV_JARSMAX + ' jars is the limit.'); return }
+      var nameEl = $id('svName');
+      var name = String(nameEl && nameEl.value || '').replace(/\s+/g, ' ').trim().slice(0, 28);
+      if (!name) name = st.jars.length ? 'New saving' : 'My savings';
+      var goal = 0;
+      if (svMode === 'goal') {
+        var goalEl = $id('svGoal');
+        goal = svClampGoal(goalEl && goalEl.value);
+        if (!(goal > 0)) {
+          if (goalEl) { try { goalEl.focus() } catch (e) { } }
+          banner('Enter a target amount, or switch to No goal.');
+          return;
+        }
+      }
+      var j = svJar(name, goal, {}, Date.now());
+      if (!st.jars.length) st.pin = j.id;
+      st.jars.push(j);
+      st.cur = j.id;
+      save();
+      svSheetClose();
+      render();
+      svShelfPaint(st);
+      var v = $id('view'); if (v) v.scrollTop = 0;
+      banner('\u201c' + j.name + '\u201d is ready. ' + (goal ? 'Save up to ' + svFmt(goal) + '.' : 'No limit \u2014 save as much as you like.'));
+    }
+
+    /* ---------- Home widget + Life tile ---------- */
+    function svWidgetHTML() {
+      var st = svStore(), j = svPinned(st);
+      if (!j) {
+        return '<button class="sv-w" data-svopen="1"><span class="sv-jarwrap">' + jarHTML(0.05, true) + '</span>' +
+          '<span class="sv-wt"><b>Savings jar</b><small>Start a jar and watch it fill up</small></span>' +
+          '<span class="sv-wchev" aria-hidden="true">\u203a</span></button>';
+      }
+      var total = svTotal(j), goal = j.goal, done = goal > 0 && total >= goal;
+      var pct = goal ? Math.min(100, Math.round(total / goal * 100)) : 0;
+      var sub = goal
+        ? svFmt(total) + ' of ' + svFmt(goal) + (done ? ' \u00b7 goal reached' : ' \u00b7 ' + pct + '%')
+        : svFmt(total) + ' saved \u00b7 no limit';
+      return '<button class="sv-w" data-svopen="1"><span class="sv-jarwrap">' + jarHTML(svFill(total, goal), true) + '</span>' +
+        '<span class="sv-wt"><b>' + esc(j.name) + '</b><small>' + esc(sub) + '</small>' +
+        (goal ? '<span class="sv-wp"><i style="transform:scaleX(' + (pct / 100).toFixed(3) + ')"></i></span>' : '') +
+        '</span><span class="sv-wchev" aria-hidden="true">\u203a</span></button>';
     }
     window.svWidgetHTML = svWidgetHTML;
 
     function svTile() {
-      var sv = SV(), goal = sv.goal || 0, saved = svSaved(sv);
-      var sub = goal ? svFmt(saved) + ' of ' + svFmt(goal) : 'Set a goal';
+      var st = svStore(), j = svPinned(st);
+      var sub = !j ? 'Start a jar'
+        : j.goal ? svFmt(svTotal(j)) + ' of ' + svFmt(j.goal)
+        : svFmt(svTotal(j)) + ' saved';
       return '<button class="tile" data-svopen="1" style="--tc:#3d7a5a"><span class="ti" style="--tc:#3d7a5a">' +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12l-1.2 11H7.2zM9 9V6.5a3 3 0 0 1 6 0V9M12 12.5v4M10 14.5h4"/></svg></span>' +
         '<b>Savings</b><small>' + esc(sub) + '</small></button>';
@@ -472,93 +704,99 @@
       return b < 0 ? -1 : b;
     }
 
+    /* ---------- gesture: swipe the card ---------- */
+    document.addEventListener('pointerdown', function (e) {
+      svTouch = null;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      var stage = e.target.closest && e.target.closest('#svStage');
+      if (!stage) return;
+      svTouch = { x: e.clientX, y: e.clientY, t: Date.now() };
+    }, true);
+    document.addEventListener('pointermove', function (e) {
+      if (!svTouch) return;
+      if (Math.abs(e.clientY - svTouch.y) > Math.abs(e.clientX - svTouch.x) + 6) svTouch = null;
+    }, true);
+    document.addEventListener('pointercancel', function () { svTouch = null }, true);
+    document.addEventListener('pointerup', function (e) {
+      if (!svTouch) return;
+      var dx = e.clientX - svTouch.x, dy = e.clientY - svTouch.y, dt = Date.now() - svTouch.t;
+      svTouch = null;
+      if (Math.abs(dx) < 46 || Math.abs(dx) < Math.abs(dy) * 1.4 || dt > 1400) return;
+      var st = svStore();
+      if (st.jars.length < 2) return;
+      var i = svIndex(st, st.cur), n = st.jars.length;
+      if (i < 0) return;
+      svSwipeAt = Date.now();
+      svSwitch(st.jars[(i + (dx < 0 ? 1 : n - 1)) % n].id, dx < 0 ? 1 : -1);
+    }, true);
+
+    /* ---------- clicks ---------- */
     document.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('[data-svopen],[data-svtap],[data-svpre],[data-svreset],[data-svnew],[data-svden],[data-svedit],[data-svback]');
+      var b = e.target.closest && e.target.closest('[data-svopen],[data-svtap],[data-svundo],[data-svjar],[data-svpin],[data-svnewsheet],[data-svclose],[data-svmode],[data-svpre],#svCreate');
       if (!b) return;
-      var d = b.dataset;
-      if (d.svopen) {
+      var d = b.dataset || {};
+      if (d.svopen !== undefined) {
         e.preventDefault(); e.stopPropagation();
-        SVDEN = null; SVEDIT = false;
         tab = 'life'; hv = 'savings'; L = null; render();
         var v = $id('view'); if (v) v.scrollTop = 0;
         return;
       }
       if (d.svtap !== undefined) {
+        if (Date.now() - svSwipeAt < 420) return;
         e.preventDefault(); e.stopPropagation();
-        svTap(+d.svtap, b);
+        svDeposit(+d.svtap, b);
         return;
       }
-      if (d.svden !== undefined) {
+      if (d.svundo !== undefined) {
         e.preventDefault(); e.stopPropagation();
-        var on = !b.classList.contains('on');
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        var picked = [];
-        var box = $id('svDens');
-        if (box) box.querySelectorAll('.sv-den.on').forEach(function (x) { picked.push(+x.dataset.svden) });
-        SVDEN = picked;
+        svUndo();
+        return;
+      }
+      if (d.svjar) {
+        e.preventDefault(); e.stopPropagation();
+        svSwitch(d.svjar);
+        return;
+      }
+      if (d.svpin) {
+        e.preventDefault(); e.stopPropagation();
+        svPin(d.svpin);
+        return;
+      }
+      if (d.svnewsheet !== undefined) {
+        e.preventDefault(); e.stopPropagation();
+        svSheetOpen();
+        return;
+      }
+      if (d.svclose !== undefined) {
+        e.preventDefault(); e.stopPropagation();
+        svSheetClose();
+        return;
+      }
+      if (d.svmode) {
+        e.preventDefault(); e.stopPropagation();
+        svSetMode(d.svmode);
         return;
       }
       if (d.svpre !== undefined) {
         e.preventDefault(); e.stopPropagation();
         var inp = $id('svGoal');
-        if (inp) { inp.value = d.svpre; inp.focus(); }
+        if (inp) { inp.value = d.svpre; try { inp.focus() } catch (x) { } }
         return;
       }
-      if (d.svedit) {
+      if (b.id === 'svCreate') {
         e.preventDefault(); e.stopPropagation();
-        var sv = SV();
-        SVDEN = (sv.dens || SV_ALL).slice();
-        SVEDIT = true;
-        render();
-        var v2 = $id('view'); if (v2) v2.scrollTop = 0;
+        svCreate();
         return;
       }
-      if (d.svback) {
-        e.preventDefault(); e.stopPropagation();
-        SVDEN = null; SVEDIT = false; render();
-        var v3 = $id('view'); if (v3) v3.scrollTop = 0;
-        return;
-      }
-      if (d.svreset) {
-        e.preventDefault(); e.stopPropagation();
-        if (sure(b, 'Tap again to reset')) {
-          var s1 = SV();
-          s1.tiles.forEach(function (t) { t.on = false });
-          save(); render();
-        }
-        return;
-      }
-      if (d.svnew) {
-        e.preventDefault(); e.stopPropagation();
-        if (sure(b, 'Tap again for a new goal')) {
-          var s2 = SV();
-          s2.goal = 0; s2.tiles = []; s2.dens = SV_ALL.slice();
-          SVDEN = null; SVEDIT = false;
-          save(); render();
-        }
-        return;
-      }
-    }, true);
-
-    document.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('#svGo');
-      if (!b) return;
-      e.preventDefault(); e.stopPropagation();
-      var inp = $id('svGoal'), goal = inp ? +inp.value : 0;
-      if (!(goal > 0)) { if (inp) inp.focus(); banner('Enter how much you want to save first.'); return }
-      if (goal > 100000000) { banner('That goal is too large. Try a smaller amount.'); return }
-      var picked = [];
-      var box = $id('svDens');
-      if (box) box.querySelectorAll('.sv-den.on').forEach(function (x) { picked.push(+x.dataset.svden) });
-      if (!picked.length) { banner('Pick at least one bill for your chart.'); return }
-      svCreate(goal, picked);
-    }, true);
+    });
 
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter') return;
-      var el = e.target;
-      if (el && el.id === 'svGoal') { e.preventDefault(); var b = $id('svGo'); if (b) b.click() }
+      if (!$id('svSheet')) return;
+      if (e.key === 'Escape') { e.preventDefault(); svSheetClose(); return }
+      if (e.key === 'Enter') {
+        var el = e.target;
+        if (el && (el.id === 'svName' || el.id === 'svGoal')) { e.preventDefault(); svCreate() }
+      }
     });
 
     /* ================= 5. STUDYBUDDY CHAT HISTORY ================= */
