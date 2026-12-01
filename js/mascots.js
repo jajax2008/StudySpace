@@ -77,9 +77,12 @@ function makeClosedEyes(face) {
    scaled into mascot space; per frame only one group rotation changes, so the
    compositor/GPU re-composes a matrix and nothing is rebuilt or repainted.
    ===================================================================== */
-const HMK = { L: 1.55, W: 0.92, D: 0.78, H: 0.42, NU: 56, NV: 22, SCALE: 0.82 };
+const HMK = { L: 1.25, W: 1.18, D: 0.62, H: 0.33, NU: 56, NV: 22, SCALE: 0.9 };
 /* the asset puts the buddy's centre at y=.15 and rocks it about y=0 */
 HMK.PIVOT = -0.15 * HMK.SCALE;
+/* The buddy is lifted by this much so its belly rests just above the cloth:
+   the pocket is deeper than the body, so nothing can poke through the fabric. */
+HMK.SEAT = 0.11;
 /* one full swing every 3.4 s, exactly like the asset */
 const HMK_W = TAU / 3.4;
 
@@ -139,21 +142,23 @@ function buildHammock() {
   const knobMat = phys({ color: 0xf6ecd8 });
   const UP = new THREE.Vector3(0, 1, 0);
   for (const s of [-1, 1]) {
+    /* Short ropes keep the hammock close to the buddy's hips, so the frame can
+       stay tight instead of pulling the camera back for empty rope. */
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(s * L, 0, 0),
-      new THREE.Vector3(s * (L + 0.09), 0.14, 0),
-      new THREE.Vector3(s * (L + 0.22), 0.27, 0),
-      new THREE.Vector3(s * (L + 0.3), 0.38, 0)
+      new THREE.Vector3(s * (L + 0.06), 0.11, 0),
+      new THREE.Vector3(s * (L + 0.13), 0.22, 0),
+      new THREE.Vector3(s * (L + 0.17), 0.3, 0)
     ]);
-    art.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.03, 8), ropeMat));
-    for (const t of [0.55, 0.7, 0.85]) {
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.035, 14), bandMat);
+    art.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.03, 8), ropeMat));
+    for (const t of [0.55, 0.72, 0.88]) {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.032, 12), bandMat);
       band.position.copy(curve.getPoint(t));
       band.quaternion.setFromUnitVectors(UP, curve.getTangent(t));
       art.add(band);
     }
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 32, 24), knobMat);
-    knob.position.set(s * (L + 0.3) + s * 0.05, 0.44, 0);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 18), knobMat);
+    knob.position.set(s * (L + 0.2), 0.35, 0);
     art.add(knob);
   }
 
@@ -471,16 +476,19 @@ class MascotView {
     /* the hammock is wider than a standing buddy, so sleeping cards pull back
        just enough to hold the ropes and knobs without shrinking the buddy */
     const tan = Math.tan((this.camera.fov * Math.PI / 180) / 2);
-    const needW = duo ? 3.5 : this.swingOn ? 3.4 : 2.45;
-    const needH = this.swingOn ? 3.15 : 2.55;
+    /* The sleeping hammock needs a little more room than a standing buddy, but
+       only a little: the ropes are short, so it fills the card at nearly the
+       same scale as waking up instead of looking shrunk. */
+    const needW = duo ? 3.4 : this.swingOn ? 2.95 : 2.45;
+    const needH = this.swingOn ? 2.42 : 2.55;
     const dist = Math.max(
       4.7,
-      (needW / 2) / (tan * aspect) * 1.1,
-      (needH / 2) / tan * 1.1
+      (needW / 2) / (tan * aspect) * 1.04,
+      (needH / 2) / tan * 1.04
     );
     /* Sleeping looks in from above, like the hammock asset: a level camera
        would see the buddy spilling over the near rim instead of tucked in. */
-    const tilt = this.swingOn ? 0.3 : 0;
+    const tilt = this.swingOn ? 0.26 : 0;
     this.camera.position.set(0, 0.26 + dist * tilt, dist);
     this.camera.lookAt(0, this.swingOn ? -0.18 : -0.04, 0);
     this.camera.updateProjectionMatrix();
@@ -579,14 +587,15 @@ class MascotView {
     const cy = HMK.PIVOT;
     const L = (this.layout && this.layout[u.kind]) || { y: 0, z: 0 };
     const dy = L.y - cy;
-    m.position.y = cy + dy * Math.cos(a) - L.z * Math.sin(a);
+    m.position.y = cy + dy * Math.cos(a) - L.z * Math.sin(a) + HMK.SEAT;
     m.position.z = L.z * Math.cos(a) + dy * Math.sin(a);
     m.rotation.x = a;
     m.rotation.z = zr;
     const sy = 1 + 0.026 * Math.sin(t * 1.15);
     const sx = 1 / Math.sqrt(sy);
     u.bodyGroup.position.y = -0.08 + Math.sin(t * 1.05) * 0.022;
-    u.bodyGroup.rotation.x = lerp(u.bodyGroup.rotation.x, 0.16, Math.min(1, dt * 5));
+    /* a light lean back keeps the sleeping face clear of the near rim */
+    u.bodyGroup.rotation.x = lerp(u.bodyGroup.rotation.x, 0.08, Math.min(1, dt * 5));
     u.bodyGroup.rotation.z = Math.sin(t * 0.48) * 0.022;
     u.bodyGroup.scale.set(sx, sy, sx);
 

@@ -14,16 +14,24 @@ html.ss-booting #qa,
 html.ss-booting #qamenu,
 html.ss-booting #qabk{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 
-#ssBoot{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:var(--bg,#f1f5ef);transition:opacity .4s ease,transform .4s ease;will-change:opacity,transform}
-#ssBoot.out{opacity:0;transform:scale(1.015);pointer-events:none}
-.ssb-in{display:flex;flex-direction:column;align-items:center;gap:14px}
-.ssb-mark{width:78px;height:78px;border-radius:26px;display:grid;place-items:center;background:linear-gradient(155deg,color-mix(in srgb,var(--accent,#3d7a5a) 20%,var(--card,#fff)),var(--card,#fff));border:1px solid color-mix(in srgb,var(--accent,#3d7a5a) 26%,var(--line,#d9e3da));box-shadow:0 16px 36px -24px rgba(16,24,20,.7);animation:ssbPop .55s cubic-bezier(.34,1.4,.5,1) both}
-.ssb-mark svg{width:42px;height:42px;fill:none;stroke:var(--accent,#3d7a5a);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.ssb-in b{font-size:17px;letter-spacing:-.3px;color:var(--ink,#1e2b24)}
-.ssb-bar{width:120px;height:4px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--line,#d9e3da) 85%,transparent)}
-.ssb-bar i{display:block;width:42%;height:100%;border-radius:3px;background:var(--accent,#3d7a5a);animation:ssbSlide 1.15s cubic-bezier(.4,0,.2,1) infinite}
-@keyframes ssbPop{from{opacity:0;transform:translateY(10px) scale(.9)}to{opacity:1;transform:none}}
-@keyframes ssbSlide{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+/* Cute, icon-free launch screen: an ambient pastel wash, three breathing dots,
+   the wordmark and a slim shimmer. Only opacity/transform animate, the wash is
+   painted once, so the screen costs nothing while the app boots. */
+#ssBoot{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;overflow:hidden;background:radial-gradient(125% 90% at 10% 6%,color-mix(in srgb,var(--accent,#3d7a5a) 17%,transparent),transparent 60%),radial-gradient(115% 85% at 94% 98%,color-mix(in srgb,#e8a87c 24%,transparent),transparent 62%),var(--bg,#f1f5ef);transition:opacity .42s ease,transform .42s cubic-bezier(.22,.8,.3,1);will-change:opacity,transform}
+#ssBoot.out{opacity:0;transform:scale(1.02);pointer-events:none}
+.ssb-in{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 26px;color:var(--ink,#1e2b24);font-family:Outfit,ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.ssb-dots{display:flex;gap:7px;margin-bottom:15px}
+.ssb-dots i{width:10px;height:10px;border-radius:50%;background:linear-gradient(150deg,color-mix(in srgb,var(--accent,#3d7a5a) 78%,#fff),color-mix(in srgb,var(--accent,#3d7a5a) 46%,#fff));animation:ssbBounce 1.3s cubic-bezier(.4,0,.3,1) infinite;will-change:transform,opacity}
+.ssb-dots i:nth-child(2){animation-delay:.15s}
+.ssb-dots i:nth-child(3){animation-delay:.3s}
+.ssb-word{font-size:27px;font-weight:800;letter-spacing:-.7px;line-height:1}
+.ssb-word span{color:var(--accent,#3d7a5a)}
+.ssb-tag{margin-top:8px;font-size:11.5px;letter-spacing:.12em;text-transform:lowercase;color:var(--muted,#6b7a72)}
+.ssb-bar{width:132px;height:3px;border-radius:99px;overflow:hidden;margin-top:20px;background:color-mix(in srgb,var(--ink,#1e2b24) 11%,transparent)}
+.ssb-bar i{display:block;width:44%;height:100%;border-radius:99px;background:color-mix(in srgb,var(--accent,#3d7a5a) 72%,#fff);animation:ssbSlide 1.3s cubic-bezier(.4,0,.2,1) infinite;will-change:transform}
+@keyframes ssbBounce{0%,100%{transform:translateY(0) scale(1);opacity:.45}40%{transform:translateY(-7px) scale(1.12);opacity:1}}
+@keyframes ssbSlide{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}
+@media (prefers-reduced-motion:reduce){.ssb-dots i,.ssb-bar i{animation:none}.ssb-dots i{opacity:.8}.ssb-bar i{width:100%;opacity:.5}}
 
 /* ---------- 2. TOAST ---------- */
 #bn.banner{z-index:1000;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));max-width:496px;margin:0 auto;display:flex;align-items:center;gap:11px;padding:12px 10px 12px 13px;border-radius:17px;font-weight:500;font-size:14px;line-height:1.35;cursor:pointer;background:color-mix(in srgb,var(--card) 88%,transparent);color:var(--ink);border:1px solid color-mix(in srgb,var(--line) 85%,transparent);box-shadow:0 18px 40px -22px rgba(8,16,12,.8);backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);animation:none;will-change:transform,opacity}
@@ -285,4 +293,35 @@ html.ss-booting #qabk{opacity:0!important;visibility:hidden!important;pointer-ev
 /* Each jar card paints on its own: shading a bill can never invalidate the
    history list or the Home widget. */
 .sv-pane{contain:layout style}
+
+/* ---------- 9. FLASHCARDS MENU ---------- */
+/* Deck cards carry their own colour dot, a count badge and icon buttons, so the
+   list reads at a glance. Only border/shadow on the card, transform on press. */
+.fc-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+#view .fc-head h1{margin:0}
+.fc-badge{display:inline-flex;align-items:center;gap:5px;padding:5px 10px 5px 8px;border-radius:999px;font-size:11px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 18%,var(--line))}
+.fc-badge svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.fc-form{margin-top:12px}
+.fc-lab{display:block;margin:0 0 12px}
+.fc-lh{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--ink);margin-bottom:6px}
+.fc-lh svg{flex:none;width:15px;height:15px;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.fc-lh small{margin-left:auto;font-weight:500;font-size:10.5px;color:var(--muted)}
+.fc-lab select,.fc-lab input[type=file]{margin-top:0}
+.fc-ta{margin:0 0 12px}
+.fc-btn-ai,.fc-btn-free{display:flex;align-items:center;justify-content:center;gap:7px}
+.fc-btn-ai svg,.fc-btn-free svg{flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.fc-decks{display:grid;gap:9px}
+.fc-deck{display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:18px;border:1px solid color-mix(in srgb,var(--line) 92%,transparent);background:linear-gradient(150deg,color-mix(in srgb,var(--dc,var(--accent)) 9%,var(--card)),var(--card));box-shadow:0 12px 26px -26px rgba(16,24,20,.85)}
+.fc-dico{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--dc,var(--accent)) 15%,var(--card));color:var(--dc,var(--accent))}
+.fc-dico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.fc-dmeta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fc-dmeta b{display:block;font-size:13.5px;letter-spacing:-.15px;line-height:1.3;overflow-wrap:anywhere}
+.fc-dmeta small{font-size:11px;color:var(--muted)}
+#view .fc-go{flex:none;display:inline-flex;align-items:center;gap:5px;width:auto;min-height:34px;padding:6px 11px;border-radius:11px;font-size:12px;font-weight:800;box-shadow:none}
+#view .fc-go svg{width:13px;height:13px;fill:currentColor;stroke:none}
+#view .fc-x{flex:none;width:30px;height:30px;min-height:30px;padding:0;border-radius:10px;display:grid;place-items:center;background:none;border:0;box-shadow:none;color:var(--muted)}
+#view .fc-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#view .fc-x:active{background:color-mix(in srgb,#c8645d 14%,transparent);color:#b0504a;transform:none}
+#view .fc-go:active{transform:scale(.96)}
+@media (max-width:360px){.fc-deck{gap:8px;padding:9px}#view .fc-go span{display:none}#view .fc-go{width:34px;padding:0;justify-content:center}}
 .sv-histwrap{contain:content}

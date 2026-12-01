@@ -142,15 +142,27 @@ nav{display:none!important}
 .ht small{color:var(--muted);font-weight:400;font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ht svg{width:26px;height:26px;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ht:active{transform:scale(.97)}
-.cdc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
-.cdt{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}.cdt span{font-weight:600}.cdt small{color:var(--muted)}
-.tm{display:flex;align-items:flex-start;justify-content:center;gap:4px;font-family:ui-monospace,"SF Mono","Roboto Mono","Courier New",monospace;color:var(--cd,var(--accent))}
-.tm .sg{display:flex;flex-direction:column;align-items:center;background:color-mix(in srgb,var(--cd,var(--accent)) 10%,var(--card));border:1px solid color-mix(in srgb,var(--cd,var(--accent)) 28%,var(--line));border-radius:10px;padding:8px 6px 5px;min-width:56px}
-.tm b{font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:1px;text-shadow:0 0 12px color-mix(in srgb,var(--cd,var(--accent)) 45%,transparent)}
-.tm small{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:4px}
-.tm i{font-style:normal;font-size:26px;font-weight:700;line-height:1.35;animation:cdb 1s steps(1) infinite}
-@keyframes cdb{50%{opacity:.25}}
-@media (max-width:360px){.tm b{font-size:24px}.tm .sg{min-width:46px}}
+/* Exam countdown: soft nested card, pastel wash, one accent day tile. */
+.cdc{position:relative;overflow:hidden;background:linear-gradient(158deg,color-mix(in srgb,var(--accent) 10%,var(--card)),color-mix(in srgb,var(--card) 96%,transparent) 58%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 20%,var(--line));border-radius:22px;padding:13px 14px 14px;margin-bottom:10px;box-shadow:0 16px 32px -28px rgba(16,24,20,.9)}
+.cdc::after{content:"";position:absolute;right:-38px;top:-48px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 17%,transparent),transparent 70%);pointer-events:none}
+.cdc.soon{border-color:color-mix(in srgb,#c0793b 40%,var(--line))}
+.cd-top{position:relative;z-index:1;display:flex;align-items:center;gap:8px;margin-bottom:8px;min-width:0}
+.cd-pill{flex:none;display:inline-flex;align-items:center;gap:5px;padding:4px 9px 4px 7px;border-radius:999px;font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent)}
+.cd-pill svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cd-when{min-width:0;margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdt{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px}
+.cdt span{font-weight:800;font-size:15px;letter-spacing:-.25px;line-height:1.3;min-width:0;overflow-wrap:anywhere}
+.cdt small{flex:none;font-size:10.5px;font-weight:700;color:var(--accent)}
+.tm{position:relative;z-index:1;display:flex;align-items:stretch;justify-content:space-between;gap:5px;font-family:ui-monospace,"SF Mono","Roboto Mono","Courier New",monospace}
+.tm .sg{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px 6px;border-radius:14px;background:color-mix(in srgb,var(--card) 78%,transparent);border:1px solid color-mix(in srgb,var(--accent) 15%,var(--line));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 45%,transparent)}
+.tm .sg:first-child{background:linear-gradient(165deg,var(--accent),color-mix(in srgb,var(--accent) 76%,#000));border-color:transparent;box-shadow:0 10px 18px -14px color-mix(in srgb,var(--accent) 90%,transparent)}
+.tm b{font-size:26px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.5px;color:var(--ink)}
+.tm .sg:first-child b{color:var(--on,#fff)}
+.tm small{font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--muted);margin-top:1px}
+.tm .sg:first-child small{color:var(--on,#fff);opacity:.78}
+.tm i{align-self:center;font-style:normal;font-size:19px;font-weight:700;line-height:1;color:var(--muted);opacity:.6;animation:cdb 1s steps(1) infinite}
+@keyframes cdb{50%{opacity:.2}}
+@media (max-width:360px){.tm b{font-size:22px}.tm .sg{padding:8px 1px 5px;border-radius:12px}.tm .sg small{font-size:8px}}
 @media (prefers-reduced-motion:reduce){.tm i{animation:none}}
 .bud .zz{display:none;font-size:12px;font-weight:700;fill:var(--bc)}
 .bud.sleepy .zz{display:block;animation:zz 2.6s ease-in-out infinite}
@@ -541,8 +553,8 @@ window.addEventListener('unhandledrejection',function(e){ssFail((e.reason&&e.rea
 <link rel="stylesheet" href="css/calendar.css">
 <link rel="stylesheet" href="css/study-extras.css">
 <link rel="stylesheet" href="css/games.css">
-<link rel="stylesheet" href="css/mascots.css">
-<link rel="stylesheet" href="css/upgrade.css">
+<link rel="stylesheet" href="css/mascots.css?v=58">
+<link rel="stylesheet" href="css/upgrade.css?v=58">
 <style id="ss-compat">
 button.x,.rmain,.kh,.chrow{box-shadow:none}
 button.x{min-height:30px}
@@ -560,23 +572,29 @@ try{document.documentElement.classList.add('acc-lock');setTimeout(function(){if(
 /* Launch screen. The sticky note and Quick Add live outside #app, so they are
    held back until the app is really up. */
 html.acc-lock #snlayer,html.acc-lock #qa,html.acc-lock #qamenu,html.acc-lock #qabk{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
-#ssBoot{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:var(--bg,#f1f5ef);transition:opacity .4s ease,transform .4s ease}
-#ssBoot.out{opacity:0;transform:scale(1.015);pointer-events:none}
-.ssb-in{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--ink,#1e2b24);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.ssb-mark{width:78px;height:78px;border-radius:26px;display:grid;place-items:center;background:#fff;border:1px solid #d9e3da;box-shadow:0 16px 36px -26px rgba(16,24,20,.8)}
-.ssb-mark svg{width:42px;height:42px;fill:none;stroke:#3d7a5a;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.ssb-in b{font-size:17px;letter-spacing:-.3px}
-.ssb-bar{width:120px;height:4px;border-radius:3px;overflow:hidden;background:rgba(20,40,30,.12)}
-.ssb-bar i{display:block;width:42%;height:100%;border-radius:3px;background:#3d7a5a;animation:ssbSlide 1.15s cubic-bezier(.4,0,.2,1) infinite}
-@keyframes ssbSlide{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
-@media (prefers-reduced-motion:reduce){.ssb-bar i{animation:none}}
+#ssBoot{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;overflow:hidden;background:radial-gradient(125% 90% at 10% 6%,color-mix(in srgb,var(--accent,#3d7a5a) 17%,transparent),transparent 60%),radial-gradient(115% 85% at 94% 98%,color-mix(in srgb,#e8a87c 24%,transparent),transparent 62%),var(--bg,#f1f5ef);transition:opacity .42s ease,transform .42s cubic-bezier(.22,.8,.3,1);will-change:opacity,transform}
+#ssBoot.out{opacity:0;transform:scale(1.02);pointer-events:none}
+.ssb-in{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 26px;color:var(--ink,#1e2b24);font-family:Outfit,ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.ssb-dots{display:flex;gap:7px;margin-bottom:15px}
+.ssb-dots i{width:10px;height:10px;border-radius:50%;background:linear-gradient(150deg,color-mix(in srgb,var(--accent,#3d7a5a) 78%,#fff),color-mix(in srgb,var(--accent,#3d7a5a) 46%,#fff));animation:ssbBounce 1.3s cubic-bezier(.4,0,.3,1) infinite;will-change:transform,opacity}
+.ssb-dots i:nth-child(2){animation-delay:.15s}
+.ssb-dots i:nth-child(3){animation-delay:.3s}
+.ssb-word{font-size:27px;font-weight:800;letter-spacing:-.7px;line-height:1}
+.ssb-word span{color:var(--accent,#3d7a5a)}
+.ssb-tag{margin-top:8px;font-size:11.5px;letter-spacing:.12em;text-transform:lowercase;color:var(--muted,#6b7a72)}
+.ssb-bar{width:132px;height:3px;border-radius:99px;overflow:hidden;margin-top:20px;background:color-mix(in srgb,var(--ink,#1e2b24) 11%,transparent)}
+.ssb-bar i{display:block;width:44%;height:100%;border-radius:99px;background:color-mix(in srgb,var(--accent,#3d7a5a) 72%,#fff);animation:ssbSlide 1.3s cubic-bezier(.4,0,.2,1) infinite;will-change:transform}
+@keyframes ssbBounce{0%,100%{transform:translateY(0) scale(1);opacity:.45}40%{transform:translateY(-7px) scale(1.12);opacity:1}}
+@keyframes ssbSlide{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}
+@media (prefers-reduced-motion:reduce){.ssb-dots i,.ssb-bar i{animation:none}.ssb-dots i{opacity:.8}.ssb-bar i{width:100%;opacity:.5}}
 </style>
 </head>
 <body>
 <div id="ssBoot" role="status" aria-live="polite">
   <div class="ssb-in">
-    <div class="ssb-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.6c2.6-1 5-1 8 .8 3-1.8 5.4-1.8 8-.8v10.8c-2.6-1-5-1-8 .8-3-1.8-5.4-1.8-8-.8z"/><path d="M12 7.4v10.8"/></svg></div>
-    <b>StudySpace</b>
+    <div class="ssb-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    <b class="ssb-word">Study<span>Space</span></b>
+    <span class="ssb-tag">a cozy place to focus</span>
     <span class="ssb-bar"><i></i></span>
   </div>
 </div>
@@ -980,8 +998,12 @@ document.addEventListener('change',e=>{
 });
 function tmVals(at){const t=Math.max(0,Math.floor((at-Date.now())/1000));return[Math.floor(t/86400),Math.floor(t%86400/3600),Math.floor(t%3600/60),t%60].map(n=>String(n).padStart(2,'0'))}
 function cdBox(x){
-  const s=subj(x.subj),v=tmVals(examAt(x)),L=['days','hrs','min','sec'];
-  return'<div class="cdc"><div class="cdt"><span>'+esc(x.title)+'</span><small>'+(s?esc(s.name)+' \u00b7 ':'')+x.date+(x.time?', '+fmtT(x.time):'')+'</small></div><div class="tm" data-at="'+examAt(x)+'">'+v.map((n,i)=>(i?'<i>:</i>':'')+'<div class="sg"><b>'+n+'</b><small>'+L[i]+'</small></div>').join('')+'</div></div>'}
+  const s=subj(x.subj),at=examAt(x),v=tmVals(at),L=['days','hrs','min','sec'];
+  const n=examDays(x),dn=n<0?-1:Math.ceil(n),soon=dn>=0&&dn<=3;
+  const left=dn<0?'Finished':dn===0?'Today!':dn===1?'Tomorrow':'in '+dn+' days';
+  return'<div class="cdc'+(soon?' soon':'')+'"><div class="cd-top"><span class="cd-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="4"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>Exam</span><small class="cd-when">'+(s?esc(s.name)+' \u00b7 ':'')+x.date+(x.time?', '+fmtT(x.time):'')+'</small></div>'+
+  '<div class="cdt"><span>'+esc(x.title)+'</span><small>'+left+'</small></div>'+
+  '<div class="tm" data-at="'+at+'">'+v.map((d,i)=>(i?'<i>:</i>':'')+'<div class="sg"><b>'+d+'</b><small>'+L[i]+'</small></div>').join('')+'</div></div>'}
 setInterval(()=>{document.querySelectorAll('.tm').forEach(e=>{const v=tmVals(+e.dataset.at),b=e.querySelectorAll('b');v.forEach((n,i)=>{if(b[i]&&b[i].textContent!==n)b[i].textContent=n})})},1000);
 const MOODL=['Rough','Low','Okay','Good','Great'];
 /* Text-only mood pills: every emoji and icon is gone, the label carries it. */
@@ -2727,19 +2749,30 @@ async function fmakeAI(){
 function flashView(){
 const files=S.res.filter(r=>r.type==='file'&&/\.(txt|md|pdf|docx)$/i.test(r.name));
 const left=aiLeft();
-const decks=S.decks.map(d=>'<div class="row"><div class="t"><div>'+esc(d.name)+'</div><small>'+d.cards.length+' cards'+(d.cards.some(c=>c.choices)?' · Multiple Choice':'')+'</small></div><button data-study="'+d.id+'">Study</button><button class="x" data-deldeck="'+d.id+'" aria-label="Delete">×</button></div>').join('');
-return'<button class="ghost" id="lback">‹ Techniques</button><h1 style="margin-top:14px">Flashcards</h1><p class="sub">Max 10 MB per file. Use AI to summarize & write multiple-choice questions (<b>'+quotaLabel(left,MAX_AI_DAILY)+' daily AI uses left</b>), or build offline for free.</p>'+
-'<div class="form"><select id="fsrc"><option value="">Pick a note or saved file</option><optgroup label="Notes">'+S.notes.map(n=>'<option value="n:'+n.id+'"'+(F.src==='n:'+n.id?' selected':'')+'>'+esc(noteTitle(n))+'</option>').join('')+'</optgroup><optgroup label="Library files">'+files.map(r=>'<option value="r:'+r.id+'"'+(F.src==='r:'+r.id?' selected':'')+'>'+esc(r.name)+' ('+fmtSize(r.size)+')</option>').join('')+'</optgroup></select>'+
-'<label>Or choose a file (.pdf, .docx, .txt, .md — max 10 MB)<input id="ffile" type="file" accept=".txt,.md,.pdf,.docx,text/plain,application/pdf"></label>'+
+const cardsN=S.decks.reduce((n,d)=>n+(d.cards||[]).length,0);
+const FI={deck:'M5 6.5A2.5 2.5 0 0 1 7.5 4H18v16H7.5A2.5 2.5 0 0 1 5 17.5zM18 4h1v16h-1M9 8h6M9 11.5h4',spark:'M12 3.2l1.8 4.6 4.6 1.8-4.6 1.8L12 16l-1.8-4.6L5.6 9.6l4.6-1.8zM18.4 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z',bolt:'M13 2.8 5.6 13.4H11L10 21.2l7.4-10.6H12z',play:'M8.5 5.4v13.2L18.8 12z',trash:'M4 7h16M9.5 7V4.4h5V7M6.6 7l.8 12.1a1.8 1.8 0 0 0 1.8 1.7h5.6a1.8 1.8 0 0 0 1.8-1.7L17.4 7M10 11v6M14 11v6',file:'M7 3h7l4 4v14H7zM14 3v4h4M9.5 15h5',upload:'M12 16.5V5M7.5 9.5 12 5l4.5 4.5M5 16v3.5h14V16'};
+const fico=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+FI[k]+'"/></svg>';
+const decks=S.decks.map((d,i)=>{
+  const mc=(d.cards||[]).some(c=>c.choices),n=(d.cards||[]).length;
+  return '<div class="fc-deck" style="--dc:'+COLORS[i%COLORS.length]+'"><span class="fc-dico">'+fico('deck')+'</span>'+
+  '<div class="fc-dmeta"><b>'+esc(d.name)+'</b><small>'+n+' card'+(n===1?'':'s')+(mc?' · multiple choice':' · flip')+'</small></div>'+
+  '<button class="fc-go" data-study="'+d.id+'">'+fico('play')+'<span>Study</span></button>'+
+  '<button class="fc-x" data-deldeck="'+d.id+'" aria-label="Delete '+esc(d.name)+'">'+fico('trash')+'</button></div>';
+}).join('');
+return'<button class="ghost" id="lback">‹ Techniques</button>'+
+'<div class="fc-head"><h1>Flashcards</h1><span class="fc-badge">'+fico('deck')+S.decks.length+' deck'+(S.decks.length===1?'':'s')+' · '+cardsN+' card'+(cardsN===1?'':'s')+'</span></div>'+
+'<p class="sub">Turn notes, PDFs and pasted text into cards. Max 10 MB per file · <b>'+quotaLabel(left,MAX_AI_DAILY)+' daily AI uses left</b>.</p>'+
+'<div class="form fc-form"><label class="fc-lab"><span class="fc-lh">'+fico('file')+'<b>Start from a note or file</b></span><select id="fsrc"><option value="">Pick a note or saved file</option><optgroup label="Notes">'+S.notes.map(n=>'<option value="n:'+n.id+'"'+(F.src==='n:'+n.id?' selected':'')+'>'+esc(noteTitle(n))+'</option>').join('')+'</optgroup><optgroup label="Library files">'+files.map(r=>'<option value="r:'+r.id+'"'+(F.src==='r:'+r.id?' selected':'')+'>'+esc(r.name)+' ('+fmtSize(r.size)+')</option>').join('')+'</optgroup></select></label>'+
+'<label class="fc-lab"><span class="fc-lh">'+fico('upload')+'<b>Or upload a file</b><small>.pdf, .docx, .txt, .md — max 10 MB</small></span><input id="ffile" type="file" accept=".txt,.md,.pdf,.docx,text/plain,application/pdf"></label>'+
 (F.file?'<div class="card" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center"><small>Selected: <b>'+esc(F.fileName)+'</b> ('+fmtSize(F.file.size)+')</small><button class="x" id="fclearfile" aria-label="Remove file">×</button></div>':'')+
-'<textarea id="ftext" placeholder="Or paste text here" style="min-height:18vh">'+esc(F.text)+'</textarea>'+
-'<button id="fmakeai"'+(left<=0||F.loading?' disabled':'')+'>'+(F.loading?'Working...':'AI Summarize & Make Choices ('+left+'/'+MAX_AI_DAILY+' left)')+'</button>'+
-'<button class="ghost" id="fmake"'+(F.loading?' disabled':'')+'>Make basic cards & summary offline (Free)</button></div>'+
+'<textarea id="ftext" class="fc-ta" placeholder="Or paste your notes here…" style="min-height:18vh">'+esc(F.text)+'</textarea>'+
+'<button id="fmakeai" class="fc-btn-ai"'+(left<=0||F.loading?' disabled':'')+'>'+fico('spark')+'<span>'+(F.loading?'Working…':'AI Summarize &amp; Make Cards')+'</span></button>'+
+'<button class="ghost fc-btn-free" id="fmake"'+(F.loading?' disabled':'')+'>'+fico('bolt')+'<span>Build cards offline — free</span></button></div>'+
 (F.msg?'<p class="sub" style="margin-top:10px;color:var(--ink);font-weight:500">'+esc(F.msg)+'</p>':'')+
 (F.sum.length?'<h2>Key points summary</h2><div class="card">'+F.sum.map(x=>'<div class="row"><div class="t"><div>• '+esc(x)+'</div></div></div>').join('')+'</div>':'')+
 (F.cards.length?'<h2>'+F.cards.length+' cards ready</h2><div class="card">'+F.cards.slice(0,6).map(c=>'<div class="row"><div class="t"><div><b>Q:</b> '+esc(c.q)+'</div><small><b>Ans:</b> '+esc(c.a)+(c.choices?'<br><b>Choices:</b> '+c.choices.map(esc).join(' · '):'')+'</small></div></div>').join('')+'</div>':'')+
 ((F.cards.length||F.sum.length)?'<div class="form" style="margin-top:10px"><input id="fname" value="'+esc(F.name)+'" placeholder="Deck / Summary name" maxlength="50"><button id="fsave">Save deck & summary</button></div>':'')+
-'<h2>Your decks</h2><div class="card">'+(decks||'<div class="empty">No decks yet.</div>')+'</div>'}
+'<h2>Your decks</h2><div class="fc-decks">'+(decks||'<div class="card empty">No decks yet. Add a note or file above to make your first set.</div>')+'</div>'}
 
 /* SOCRATIC LEDGER COMPANION + T-ACCOUNT SCRATCHPAD */
 let ACCT={
@@ -5037,7 +5070,7 @@ document.addEventListener('click',async function(e){
 <script src="js/social.js"></script>
 <script src="js/calendar.js"></script>
 <script src="js/games.js"></script>
-<script type="module" src="js/mascots.js"></script>
+<script type="module" src="js/mascots.js?v=58"></script>
 <script src="js/upgrade.js"></script>
 </body>
 </html>
