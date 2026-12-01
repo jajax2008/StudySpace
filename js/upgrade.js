@@ -254,6 +254,8 @@
       return '<div class="sv-pane" id="svPane">' +
         '<div class="sv-jhead">' +
           '<div class="sv-jt"><b>' + esc(j.name) + '</b><small>' + (goal ? 'Goal \u00b7 ' + svFmt(goal) : 'No goal \u00b7 no limit') + '</small></div>' +
+          '<button class="sv-del" data-svdel="' + j.id + '" aria-label="Delete ' + esc(j.name) + '" title="Delete this jar">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5.4h4V7M6.6 7l.9 12.1h9l.9-12.1M10.4 10.6v5.4M13.6 10.6v5.4"/></svg></button>' +
           '<button class="sv-pin' + (pinned ? ' on' : '') + '" data-svpin="' + j.id + '" aria-pressed="' + (pinned ? 'true' : 'false') + '" title="Show this jar on Home">' +
             '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.4 4h5.2l-.5 5.7 2.8 3.1H7.1l2.8-3.1zM12 12.8V20"/></svg>' +
             '<span>' + (pinned ? 'On Home' : 'Show on Home') + '</span></button>' +
@@ -605,8 +607,8 @@
       setTimeout(function () { var n = $id('svName'); if (n) { try { n.focus() } catch (e) { } } }, 280);
     }
 
-    function svSheetClose() {
-      var wrap = $id('svSheet');
+    function svSheetClose(which) {
+      var wrap = $id(which || 'svSheet');
       if (!wrap) return;
       wrap.classList.remove('in');
       setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap) }, 250);
@@ -655,6 +657,47 @@
       svShelfPaint(st);
       var v = $id('view'); if (v) v.scrollTop = 0;
       banner('\u201c' + j.name + '\u201d is ready. ' + (goal ? 'Save up to ' + svFmt(goal) + '.' : 'No limit \u2014 save as much as you like.'));
+    }
+
+    /* ---------- delete a jar (asks first) ---------- */
+    function svDeleteOpen(id) {
+      var st = svStore(), j = st.jars.filter(function (x) { return x.id === id })[0];
+      if (!j || $id('svDel')) return;
+      var total = svTotal(j), acts = j.log.length;
+      var wrap = document.createElement('div');
+      wrap.className = 'sv-sheet';
+      wrap.id = 'svDel';
+      wrap.innerHTML =
+        '<div class="sv-scrim" data-svclose="1"></div>' +
+        '<div class="sv-sheetcard" role="dialog" aria-modal="true" aria-label="Delete jar">' +
+          '<div class="sv-grab" aria-hidden="true"></div>' +
+          '<div class="sv-shh"><b>Delete this jar?</b><button class="sv-shx" data-svclose="1" aria-label="Close">\u00d7</button></div>' +
+          '<p class="sv-deltxt">\u201c<b>' + esc(j.name) + '</b>\u201d holds <b>' + svFmt(total) + '</b>' +
+            (acts ? ' across ' + acts + ' deposit' + (acts === 1 ? '' : 's') : '') +
+            '. Deleting it clears that tally and its history for good \u2014 this cannot be undone.</p>' +
+          '<div class="sv-delrow">' +
+            '<button class="sv-keep" data-svclose="1">Keep jar</button>' +
+            '<button class="sv-delgo" data-svconf="' + j.id + '">Delete jar</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(wrap);
+      requestAnimationFrame(function () { wrap.classList.add('in') });
+      setTimeout(function () { var k = wrap.querySelector('.sv-keep'); if (k) { try { k.focus() } catch (e) { } } }, 280);
+    }
+
+    function svDelete(id) {
+      var st = svStore(), i = svIndex(st, id);
+      if (i < 0) return;
+      var j = st.jars[i], acts = j.log.length;
+      st.jars.splice(i, 1);
+      if (st.pin === id) st.pin = '';
+      if (!st.jars.length) st.cur = '';
+      else if (st.cur === id) st.cur = st.jars[Math.min(i, st.jars.length - 1)].id;
+      save();
+      svSheetClose('svDel');
+      render();
+      var v = $id('view'); if (v) v.scrollTop = 0;
+      banner('\u201c' + j.name + '\u201d deleted.' + (acts ? ' Its ' + acts + ' deposit' + (acts === 1 ? ' is' : 's are') + ' cleared too.' : ''));
     }
 
     /* ---------- Home widget + Life tile ---------- */
@@ -732,7 +775,7 @@
 
     /* ---------- clicks ---------- */
     document.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('[data-svopen],[data-svtap],[data-svundo],[data-svjar],[data-svpin],[data-svnewsheet],[data-svclose],[data-svmode],[data-svpre],#svCreate');
+      var b = e.target.closest && e.target.closest('[data-svopen],[data-svtap],[data-svundo],[data-svjar],[data-svpin],[data-svdel],[data-svconf],[data-svnewsheet],[data-svclose],[data-svmode],[data-svpre],#svCreate');
       if (!b) return;
       var d = b.dataset || {};
       if (d.svopen !== undefined) {
@@ -762,6 +805,16 @@
         svPin(d.svpin);
         return;
       }
+      if (d.svdel) {
+        e.preventDefault(); e.stopPropagation();
+        svDeleteOpen(d.svdel);
+        return;
+      }
+      if (d.svconf) {
+        e.preventDefault(); e.stopPropagation();
+        svDelete(d.svconf);
+        return;
+      }
       if (d.svnewsheet !== undefined) {
         e.preventDefault(); e.stopPropagation();
         svSheetOpen();
@@ -769,7 +822,8 @@
       }
       if (d.svclose !== undefined) {
         e.preventDefault(); e.stopPropagation();
-        svSheetClose();
+        var sheetEl = b.closest && b.closest('.sv-sheet');
+        svSheetClose(sheetEl && sheetEl.id === 'svDel' ? 'svDel' : 'svSheet');
         return;
       }
       if (d.svmode) {
@@ -791,8 +845,10 @@
     });
 
     document.addEventListener('keydown', function (e) {
-      if (!$id('svSheet')) return;
-      if (e.key === 'Escape') { e.preventDefault(); svSheetClose(); return }
+      var which = $id('svDel') ? 'svDel' : ($id('svSheet') ? 'svSheet' : '');
+      if (!which) return;
+      if (e.key === 'Escape') { e.preventDefault(); svSheetClose(which); return }
+      if (which === 'svDel') return;
       if (e.key === 'Enter') {
         var el = e.target;
         if (el && (el.id === 'svName' || el.id === 'svGoal')) { e.preventDefault(); svCreate() }

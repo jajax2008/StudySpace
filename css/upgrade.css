@@ -95,6 +95,10 @@ html.ss-booting #qabk{opacity:0!important;visibility:hidden!important;pointer-ev
 #view .sv-pin:active{transform:scale(.94)}
 #view .sv-pin.bump{animation:svPinBump .4s cubic-bezier(.34,1.5,.5,1)}
 @keyframes svPinBump{0%{transform:scale(1)}40%{transform:scale(1.09)}100%{transform:scale(1)}}
+#view .sv-del{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;min-height:30px;padding:0;border-radius:10px;color:var(--muted);background:color-mix(in srgb,var(--card) 80%,transparent);border:1px solid color-mix(in srgb,var(--line) 86%,transparent);box-shadow:none;transition:transform .18s cubic-bezier(.34,1.4,.5,1),background .22s ease,color .22s ease,border-color .22s ease}
+#view .sv-del svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#view .sv-del:active{transform:scale(.92)}
+@media (hover:hover){#view .sv-del:hover{color:#b4544f;background:color-mix(in srgb,#c96a63 13%,var(--card));border-color:color-mix(in srgb,#c96a63 34%,var(--line))}}
 
 .sv-hero{position:relative;display:flex;align-items:center;gap:14px;padding:16px;margin:0 0 10px;border-radius:24px;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 24%,var(--line));background:radial-gradient(140px 100px at 92% -10%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 70%),linear-gradient(160deg,color-mix(in srgb,var(--accent) 12%,var(--card)),var(--card));box-shadow:var(--lift);transition:border-color .4s ease}
 .sv-hero.done{border-color:color-mix(in srgb,#d9a641 60%,var(--line))}
@@ -199,6 +203,13 @@ html.ss-booting #qabk{opacity:0!important;visibility:hidden!important;pointer-ev
 .sv-quick button{padding:7px 12px;font-size:12.5px;min-height:34px;border-radius:10px;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--accent) 9%,var(--card));border:1px solid color-mix(in srgb,var(--line) 90%,transparent);box-shadow:none;transition:transform .16s ease}
 .sv-quick button:active{transform:scale(.95)}
 .sv-shtip{font-size:11.5px;line-height:1.5;color:var(--muted);margin:0 0 14px}
+.sv-deltxt{font-size:13px;line-height:1.55;color:var(--muted);margin:0 0 16px}
+.sv-deltxt b{color:var(--ink);font-variant-numeric:tabular-nums}
+.sv-delrow{display:flex;gap:9px;margin:2px 0 2px}
+.sv-sheetcard .sv-delrow button{flex:1;min-height:46px;border-radius:14px;font-size:14px;font-weight:800;transition:transform .18s cubic-bezier(.34,1.4,.5,1),opacity .2s ease}
+.sv-sheetcard .sv-delrow button:active{transform:scale(.97)}
+.sv-sheetcard .sv-keep{color:var(--ink);background:color-mix(in srgb,var(--line) 34%,transparent);border:1px solid color-mix(in srgb,var(--line) 82%,transparent);box-shadow:none}
+.sv-sheetcard .sv-delgo{color:#fff;background:linear-gradient(160deg,#c8645d,#a84a45);border:1px solid transparent;box-shadow:0 12px 22px -16px rgba(150,50,45,.95)}
 .sv-fly{position:fixed;z-index:960;display:grid;place-items:center;border-radius:10px;background:linear-gradient(150deg,var(--accent),color-mix(in srgb,var(--accent) 74%,#000));color:var(--on);font-weight:800;font-size:11px;pointer-events:none;box-shadow:0 8px 18px -10px rgba(0,0,0,.5);will-change:transform,opacity}
 
 .jar{position:relative;width:74px;height:86px}
@@ -224,7 +235,7 @@ html.ss-booting #qabk{opacity:0!important;visibility:hidden!important;pointer-ev
 
 @media (prefers-reduced-motion:reduce){
   .sv-fly,.jar.bump,.sv-badge.pop,.sv-conf,.sv-hrow,.sv-count.bump,#view .sv-pin.bump,#view .sv-den-btn .sv-ink::before,.bh-panel{animation:none!important}
-  #ssBoot,.jar-fill,.sv-prog i,.sv-w .sv-wp i,.sv-ink,.sv-count,.sv-sheetcard,.sv-scrim,.sv-dots i,#view .sv-undo,#view .sv-pill,#view .sv-pin,.sv-mode,.sv-create{transition:none!important}
+  #ssBoot,.jar-fill,.sv-prog i,.sv-w .sv-wp i,.sv-ink,.sv-count,.sv-sheetcard,.sv-scrim,.sv-dots i,#view .sv-undo,#view .sv-pill,#view .sv-pin,#view .sv-del,.sv-mode,.sv-create,.sv-sheetcard .sv-delrow button{transition:none!important}
 }
 
 /* keep the buddy header steady across re-renders */
