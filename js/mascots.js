@@ -18,7 +18,8 @@ function sleepNow() {
   return h >= 22 || h < 5;
 }
 
-/* Soft repeating "z z z" texture for the sleeping state. */
+/* Soft "z z" glyph for the sleeping state: two rounded strokes with a faint
+   offset shadow, drawn once and reused by every sleeping mascot. */
 let zTex = null;
 function zTexture() {
   if (zTex) return zTex;
@@ -26,11 +27,19 @@ function zTexture() {
   c.width = c.height = 128;
   const g = c.getContext('2d');
   g.clearRect(0, 0, 128, 128);
-  g.fillStyle = '#5d6e64';
-  g.font = '700 92px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText('z', 64, 68);
+  g.lineCap = g.lineJoin = 'round';
+  const zed = (off, col, lw) => {
+    g.strokeStyle = col;
+    g.lineWidth = lw;
+    g.beginPath();
+    g.moveTo(34 + off, 38 + off);
+    g.lineTo(92 + off, 38 + off);
+    g.lineTo(36 + off, 92 + off);
+    g.lineTo(94 + off, 92 + off);
+    g.stroke();
+  };
+  zed(4, 'rgba(60,80,84,.22)', 20);
+  zed(0, '#7a9094', 16);
   zTex = new THREE.CanvasTexture(c);
   zTex.colorSpace = THREE.SRGBColorSpace;
   return zTex;
@@ -61,6 +70,113 @@ function makeClosedEyes(face) {
   return g;
 }
 
+/* =====================================================================
+   Sleeping hammock (from the supplied hammock-buddy asset)
+   A boat-shaped woven cloth with piping, twisted ropes, wrapped bands and
+   cream knobs. Everything is built once per view in plain asset units, then
+   scaled into mascot space; per frame only one group rotation changes, so the
+   compositor/GPU re-composes a matrix and nothing is rebuilt or repainted.
+   ===================================================================== */
+const HMK = { L: 1.55, W: 0.92, D: 0.78, H: 0.42, NU: 56, NV: 22, SCALE: 0.82 };
+/* the asset puts the buddy's centre at y=.15 and rocks it about y=0 */
+HMK.PIVOT = -0.15 * HMK.SCALE;
+/* one full swing every 3.4 s, exactly like the asset */
+const HMK_W = TAU / 3.4;
+
+function buildHammock() {
+  const phys = (o) => new THREE.MeshPhysicalMaterial(Object.assign({
+    roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.9
+  }, o));
+  const { L, W, D, H, NU, NV } = HMK;
+
+  const root = new THREE.Group();
+  root.position.y = HMK.PIVOT;
+  root.rotation.order = 'XYZ';
+  const art = new THREE.Group();
+  art.scale.setScalar(HMK.SCALE);
+  root.add(art);
+
+  const wAt = (u) => W * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 2.4))) + 0.05;
+  const cloth = (u, v) => new THREE.Vector3(
+    u * L,
+    -D * (1 - u * u) + H * v * v * Math.sqrt(Math.max(0, 1 - u * u)) +
+      0.018 * Math.sin(7 * u + 3 * v) * (1 - Math.abs(u)),
+    v * wAt(u)
+  );
+
+  const P = [], Ix = [];
+  for (let i = 0; i <= NU; i++) {
+    for (let j = 0; j <= NV; j++) {
+      const p = cloth(-1 + 2 * i / NU, -1 + 2 * j / NV);
+      P.push(p.x, p.y, p.z);
+    }
+  }
+  for (let i = 0; i < NU; i++) {
+    for (let j = 0; j < NV; j++) {
+      const a = i * (NV + 1) + j, b = a + 1, c = a + NV + 1, d = c + 1;
+      Ix.push(a, c, b, b, c, d);
+    }
+  }
+  const cg = new THREE.BufferGeometry();
+  cg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  cg.setIndex(Ix);
+  cg.computeVertexNormals();
+  art.add(new THREE.Mesh(cg, phys({
+    color: 0xf7ead3, roughness: 0.6, clearcoat: 0.15, sheen: 0.8,
+    sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.6,
+    side: THREE.DoubleSide, envMapIntensity: 0.55
+  })));
+
+  const pipeMat = phys({ color: 0xead6b4, roughness: 0.55, clearcoat: 0.2 });
+  for (const v of [-1, 1]) {
+    const pts = [];
+    for (let i = 0; i <= 48; i++) pts.push(cloth(-0.985 + 1.97 * i / 48, v));
+    art.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.038, 8), pipeMat));
+  }
+
+  const ropeMat = phys({ color: 0xc9a074, roughness: 0.6, clearcoat: 0.1 });
+  const bandMat = phys({ color: 0x9a6b3c, roughness: 0.6, clearcoat: 0.1 });
+  const knobMat = phys({ color: 0xf6ecd8 });
+  const UP = new THREE.Vector3(0, 1, 0);
+  for (const s of [-1, 1]) {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(s * L, 0, 0),
+      new THREE.Vector3(s * (L + 0.09), 0.14, 0),
+      new THREE.Vector3(s * (L + 0.22), 0.27, 0),
+      new THREE.Vector3(s * (L + 0.3), 0.38, 0)
+    ]);
+    art.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.03, 8), ropeMat));
+    for (const t of [0.55, 0.7, 0.85]) {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.035, 14), bandMat);
+      band.position.copy(curve.getPoint(t));
+      band.quaternion.setFromUnitVectors(UP, curve.getTangent(t));
+      art.add(band);
+    }
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 32, 24), knobMat);
+    knob.position.set(s * (L + 0.3) + s * 0.05, 0.44, 0);
+    art.add(knob);
+  }
+
+  root.userData.swing = true;
+  return root;
+}
+
+/* Free the GPU buffers of a mascot or hammock tree. */
+function disposeTree(root) {
+  if (!root) return;
+  root.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      if (Array.isArray(o.material)) o.material.forEach((x) => x.dispose());
+      else o.material.dispose();
+    }
+  });
+}
+
+const CALM = (() => {
+  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+})();
+
 class MascotView {
   constructor(host, opts) {
     this.host = host;
@@ -84,6 +200,12 @@ class MascotView {
     this.zzz = [];
     this.alive = true;
     this.frames = 0;
+    this.hmk = null;
+    this.swingX = 0;
+    this.swingZ = 0;
+    this.swingOn = false;
+    this.slow = 0;
+    this.lowRate = false;
 
     this.build();
     this.resize();
@@ -231,25 +353,32 @@ class MascotView {
   }
 
   setSleepVisual(on) {
-    /* The hammock is two decorative layers beside the canvas: a far rim behind
-       the buddy and the near cloth in front, so the buddy looks tucked inside.
-       Only the CSS decides which hosts show it. */
-    if (this.host) {
-      this.host.classList.toggle('asleep', !!on);
-      let hmk = this.host.querySelector('.hmk');
-      if (on && !hmk) {
-        hmk = document.createElement('span');
-        hmk.className = 'hmk';
-        hmk.setAttribute('aria-hidden', 'true');
-        hmk.innerHTML = '<i class="hmk-rope hmk-rope-l"></i><i class="hmk-rope hmk-rope-r"></i>' +
-          '<i class="hmk-back"></i><i class="hmk-hook"></i><i class="hmk-front"></i>';
-        this.host.appendChild(hmk);
-      } else if (!on && hmk) {
-        hmk.parentNode.removeChild(hmk);
-      }
+    /* The hammock lives in the same 3D scene as the buddy, so both rock from
+       one shared rotation: the cloth, ropes and buddy can never drift apart. */
+    if (this.host) this.host.classList.toggle('asleep', !!on);
+    const hmk = on ? this.ensureHammock() : this.hmk;
+    if (hmk) hmk.visible = !!on;
+    this.swingOn = !!on;
+    if (!on) {
+      this.swingX = 0;
+      this.swingZ = 0;
+      this.slow = 0;
+      this.lowRate = false;
+      if (this.hmk) this.hmk.rotation.set(0, 0, 0);
     }
     Object.keys(this.models).forEach((k) => this.paintSleep(this.models[k], on));
     if (!on) this.zzz.forEach((sp) => { sp.visible = false; sp.material.opacity = 0; });
+    /* sleeping needs a wider frame so the whole hammock fits the card */
+    if (!this.free) this.resize();
+  }
+
+  ensureHammock() {
+    if (this.hmk) return this.hmk;
+    const hmk = buildHammock();
+    hmk.visible = false;
+    this.pivot.add(hmk);
+    this.hmk = hmk;
+    return hmk;
   }
 
   /* Build a mascot the first time a view asks for it. Geometry and materials
@@ -258,6 +387,7 @@ class MascotView {
     if (this.models[kind]) return this.models[kind];
     const m = kind === 'life' ? createLifeBuddy() : createStudyBuddy();
     const u = m.userData;
+    u.kind = kind;
     u.anim = 'idle';
     u.w = { idle: 1, run: 0, celebrate: 0 };
     u.spin = 0;
@@ -281,10 +411,15 @@ class MascotView {
       if (!on) u.closed.scale.set(1, 1, 1);
     }
     u.sleepEyes = !!on;
+    /* a hammock hangs: no contact shadow underneath it */
+    if (u.shadow) u.shadow.visible = !on;
     if (!on) {
       u.bodyGroup.position.y = 0;
       u.bodyGroup.rotation.set(0, 0, 0);
       u.bodyGroup.scale.set(1, 1, 1);
+      /* drop any leftover rock so the awake pose starts dead level */
+      m.rotation.x = 0;
+      m.rotation.z = 0;
     }
   }
 
@@ -333,16 +468,21 @@ class MascotView {
     const aspect = w / h;
     this.camera.aspect = aspect;
     const duo = this.view === 'duo';
+    /* the hammock is wider than a standing buddy, so sleeping cards pull back
+       just enough to hold the ropes and knobs without shrinking the buddy */
     const tan = Math.tan((this.camera.fov * Math.PI / 180) / 2);
-    const needW = duo ? 3.5 : 2.45;
+    const needW = duo ? 3.5 : this.swingOn ? 3.4 : 2.45;
+    const needH = this.swingOn ? 3.15 : 2.55;
     const dist = Math.max(
       4.7,
-      (needW / 2) / (tan * aspect) * 1.12,
-      (2.55 / 2) / tan * 1.12
+      (needW / 2) / (tan * aspect) * 1.1,
+      (needH / 2) / tan * 1.1
     );
-    this.camera.position.z = dist;
-    this.camera.position.y = 0.26;
-    this.camera.lookAt(0, -0.04, 0);
+    /* Sleeping looks in from above, like the hammock asset: a level camera
+       would see the buddy spilling over the near rim instead of tucked in. */
+    const tilt = this.swingOn ? 0.3 : 0;
+    this.camera.position.set(0, 0.26 + dist * tilt, dist);
+    this.camera.lookAt(0, this.swingOn ? -0.18 : -0.04, 0);
     this.camera.updateProjectionMatrix();
   }
 
@@ -359,8 +499,20 @@ class MascotView {
     if (!this.free) {
       if (fittingViews > 0) return;
       this.frames++;
-      if (this.mode === 'idle' && this.frames % 3) return;
-      if (this.sleeping && this.frames % 4) return;
+      /* A sleeping buddy rides a hammock, and a 3.4 s rock needs every frame it
+         can get; the scene is tiny and only one matrix changes. If this device
+         cannot draw it in half a frame, halve the rate instead of dragging the
+         whole app to 30fps: the rock still reads smooth, nothing judders. */
+      if (this.mode === 'idle' && !this.swingOn && this.frames % 3) return;
+      /* Watch the real frame interval: if this GPU is missing 60fps with the
+         hammock on screen, halve this canvas's rate instead of letting every
+         frame overrun. The latch resets on wake, so a better device never
+         inherits it. */
+      if (this.swingOn) {
+        this.slow = dt > 0.024 ? this.slow + 1 : Math.max(0, this.slow - 0.25);
+        if (this.slow > 12) { this.lowRate = true; this.slow = 0; }
+        if (this.lowRate && this.frames % 2) return;
+      }
     }
     if (!this.visible || document.hidden) return;
     this.t += dt;
@@ -389,6 +541,13 @@ class MascotView {
 
     if (this.sleeping) {
       this.animT += dt;
+      /* Time-based sines: no loop seam, no velocity snap, and the phase is
+         frozen (not reset) whenever the host pauses, so waking never jumps. */
+      const amp = CALM ? 0.45 : 1;
+      const w = HMK_W, t = this.animT;
+      this.swingX = amp * (0.2 * Math.sin(w * t) + 0.02 * Math.sin(2 * w * t + 0.6));
+      this.swingZ = amp * 0.022 * Math.sin(w * t * 0.5);
+      if (this.hmk) this.hmk.rotation.set(this.swingX, 0, this.swingZ);
       list.forEach((m) => this.applySleep(m, this.animT, dt));
       this.floatZ(dt);
     } else {
@@ -413,6 +572,17 @@ class MascotView {
   applySleep(m, t, dt) {
     const u = m.userData;
     if (!u.hb0) u.hb0 = [u.leftHand.position.clone(), u.rightHand.position.clone()];
+    /* Rock the buddy on the same arc as the hammock: rotate its root about the
+       suspension point instead of nudging it, so cloth and character stay
+       locked together through the whole swing. */
+    const a = this.swingX, zr = this.swingZ;
+    const cy = HMK.PIVOT;
+    const L = (this.layout && this.layout[u.kind]) || { y: 0, z: 0 };
+    const dy = L.y - cy;
+    m.position.y = cy + dy * Math.cos(a) - L.z * Math.sin(a);
+    m.position.z = L.z * Math.cos(a) + dy * Math.sin(a);
+    m.rotation.x = a;
+    m.rotation.z = zr;
     const sy = 1 + 0.026 * Math.sin(t * 1.15);
     const sx = 1 / Math.sqrt(sy);
     u.bodyGroup.position.y = -0.08 + Math.sin(t * 1.05) * 0.022;
@@ -430,13 +600,13 @@ class MascotView {
       u.closed.scale.y += (0.94 + Math.sin(t * 0.9) * 0.02 - u.closed.scale.y) * k;
     }
     if (u.smile) u.smile.scale.set(1, 0.3, 1);
-    /* Hands come off the sides and rest together on the belly, tucked under the
-       hammock cloth, instead of floating up like little posts. */
+    /* Hands come off the sides and fold onto the belly, staying behind the
+       hammock cloth so they never poke through it while it rocks. */
     [u.leftHand, u.rightHand].forEach((h, i) => {
       const b = u.hb0[i];
       h.position.x += (b.x * 0.30 - h.position.x) * Math.min(1, dt * 4);
-      h.position.y += ((b.y - 0.12) - h.position.y) * Math.min(1, dt * 4);
-      h.position.z += ((b.z + 0.31) - h.position.z) * Math.min(1, dt * 4);
+      h.position.y += ((b.y - 0.16) - h.position.y) * Math.min(1, dt * 4);
+      h.position.z += ((b.z + 0.16) - h.position.z) * Math.min(1, dt * 4);
     });
     if (u.sprout) {
       u.sprout.rotation.x = lerp(u.sprout.rotation.x, 0.36, Math.min(1, dt * 4));
@@ -478,16 +648,9 @@ class MascotView {
     try { this.io && this.io.disconnect(); } catch (e) {}
     try { this.ro && this.ro.disconnect(); } catch (e) {}
     try { this.cleanupDrag && this.cleanupDrag(); } catch (e) {}
-    this.models && Object.keys(this.models).forEach((k) => {
-      const m = this.models[k];
-      m.traverse && m.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) {
-          if (Array.isArray(o.material)) o.material.forEach((x) => x.dispose());
-          else o.material.dispose();
-        }
-      });
-    });
+    this.models && Object.keys(this.models).forEach((k) => disposeTree(this.models[k]));
+    disposeTree(this.hmk);
+    this.hmk = null;
     if (this.renderer) {
       try { this.renderer.dispose(); this.renderer.forceContextLoss(); } catch (e) {}
       if (this.renderer.domElement && this.renderer.domElement.parentNode) this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
